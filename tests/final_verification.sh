@@ -5,7 +5,7 @@
 #   bash tests/final_verification.sh --fast   # skip deployment_test.sh (service restart)
 set -u
 
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FAST=0
 [ "${1:-}" = "--fast" ] && FAST=1
 

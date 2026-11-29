@@ -3,7 +3,7 @@
 # A unique login name requires exactly one entry per uid.
 
 set -u
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$BASE/ansible"
 ADMIN_DN="cn=admin,dc=example,dc=com"
 ADMIN_PW="$(ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.txt 2>/dev/null | sed -n 's/vault_ldap_admin_password: "\(.*\)"/\1/p')"

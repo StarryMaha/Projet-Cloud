@@ -8,6 +8,22 @@
     update_cache: true
   tags: [freeradius, packages]
 
+# Ubuntu's freeradius package enables the EAP module, which needs a valid
+# default snakeoil certificate. On minimal VMs that file can be empty/missing,
+# which makes `freeradius -C` fail even for plain LDAP/PAP auth.
+- name: Check FreeRADIUS EAP default certificate
+  ansible.builtin.stat:
+    path: /etc/ssl/certs/ssl-cert-snakeoil.pem
+  register: freeradius_snakeoil_cert
+  tags: [freeradius, cert]
+
+- name: Generate default TLS certificate for FreeRADIUS EAP module
+  ansible.builtin.command: make-ssl-cert generate-default-snakeoil --force-overwrite
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: not freeradius_snakeoil_cert.stat.exists or freeradius_snakeoil_cert.stat.size == 0
+  tags: [freeradius, cert]
+
 - name: Ensure FreeRADIUS service is enabled and running
   ansible.builtin.service:
     name: freeradius
@@ -66,11 +82,25 @@
   notify: Restart freeradius
   tags: [freeradius, ldap]
 
+- name: Remove misplaced/commented LDAP module password lines
+  # The stock file contains several example "password =" lines. A broad
+  # lineinfile regexp used to edit the last one, leaving the real setting
+  # commented and making the module bind anonymously.
+  ansible.builtin.replace:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: '(?m)^[ \t]*#?[ \t]*password[ \t]*=.*\n'
+    replace: ''
+  no_log: true
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
 - name: Configure LDAP module password (vault)
   ansible.builtin.lineinfile:
     path: /etc/freeradius/3.0/mods-available/ldap
-    regexp: "^[ \\t]*#?[ \\t]*password[ \\t]*="
+    regexp: '^[ \t]*password[ \t]*='
+    insertafter: '^[ \t]*identity[ \t]*='
     line: "\tpassword = '{{ vault_radius_service_password }}'"
+  no_log: true
   notify: Restart freeradius
   tags: [freeradius, ldap]
 

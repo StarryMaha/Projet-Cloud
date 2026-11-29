@@ -3,7 +3,7 @@
 # Runs all verification suites in sequence and prints a combined summary.
 
 set -u
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 echo "############################################################"
 echo "#  FINAL DEMONSTRATION — Centralized User Management        #"

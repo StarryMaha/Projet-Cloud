@@ -1,0 +1,6 @@
+# Lightweight static-check image used by the Jenkins pipeline.
+# The build context is the project root, so no host bind mounts are needed.
+FROM python:3.12-slim
+WORKDIR /src
+COPY app/ ./app/
+RUN python -m py_compile app/app.py app/ldap_client.py app/audit.py

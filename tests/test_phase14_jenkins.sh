@@ -3,7 +3,7 @@
 # Checks the Jenkins container, the pipeline job, and its latest build result.
 
 set -u
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$BASE/ansible"
 PW="$(ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.txt 2>/dev/null | sed -n 's/vault_jenkins_admin_password: "\(.*\)"/\1/p')"
 

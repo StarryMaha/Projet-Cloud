@@ -5,7 +5,8 @@
 # A temporary user is created and ALWAYS removed (trap on EXIT).
 
 set -u
-cd "/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management/ansible"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$BASE/ansible"
 
 ADMIN_PW="$(ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.txt 2>/dev/null | sed -n 's/vault_ldap_admin_password: "\(.*\)"/\1/p')"
 RADIUS_SECRET="$(ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.txt 2>/dev/null | sed -n 's/vault_radius_client_secret: "\(.*\)"/\1/p')"

@@ -2,18 +2,20 @@
 // Loaded by the Jenkins job from /workspace/ci/pipeline.groovy (scripted pipeline).
 // Uses the host Docker daemon through the mounted docker.sock.
 
-def project = '/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management'
+// /workspace is the project mount inside the Jenkins container, so the same
+// pipeline works on WSL and on a real Ubuntu VM without host-specific paths.
+def project = '/workspace'
 def image = "ldap-manager:ci-${env.BUILD_NUMBER}"
 def smoke = 'ldap-manager-ci-smoke'
 
 node {
   stage('Prepare') {
     sh "echo 'LDAP Manager CI build #${env.BUILD_NUMBER}'"
-    sh "test -f /workspace/app/Dockerfile && echo 'Source tree found'"
+    sh "test -f '${project}/app/Dockerfile' && echo 'Source tree found'"
   }
 
   stage('Static checks') {
-    sh '''docker run --rm -v "/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management:/src" -w /src python:3.12-slim python -m py_compile app/app.py app/ldap_client.py app/audit.py'''
+    sh "docker build --network=host -f '${project}/ci/Dockerfile.check' -t ldap-manager-check:${env.BUILD_NUMBER} '${project}'"
   }
 
   stage('Build image') {

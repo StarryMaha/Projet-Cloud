@@ -4,7 +4,7 @@
 # and checks health, login, reads and container hardening.
 
 set -u
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$BASE/app"
 IMAGE="ldap-manager:phase13"
 CONTAINER="ldap-manager-test"

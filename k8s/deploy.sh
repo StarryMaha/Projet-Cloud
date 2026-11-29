@@ -2,7 +2,7 @@
 # Phase 16 — deploy LDAP Manager to minikube.
 set -e
 
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CA_CERT="/etc/ssl/certs/ldap-ca.crt"
 
 if ! minikube status >/dev/null 2>&1; then

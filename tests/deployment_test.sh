@@ -4,7 +4,8 @@
 # stopped state, is idempotent, and leaves a fully working system afterwards.
 
 set -u
-cd "/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management/ansible"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$BASE/ansible"
 
 PASS=0
 FAIL=0

@@ -1,13 +1,9 @@
 ---
 # Phase 2 — OpenLDAP deployment role.
 
-- name: Ensure OpenLDAP packages are installed
-  ansible.builtin.package:
-    name: "{{ openldap_packages }}"
-    state: present
-    update_cache: true
-  tags: [openldap, packages]
-
+# Preseed BEFORE installing slapd: on a fresh Ubuntu VM the package installer
+# reads these answers during install. Seeding afterwards leaves dc=nodomain
+# and a random admin password.
 - name: Preseed slapd debconf answers (domain / organization / admin password)
   ansible.builtin.debconf:
     name: slapd
@@ -28,6 +24,13 @@
     - { question: "slapd/allow_ldap_v2", value: "false", vtype: "boolean" }
   changed_when: false
   tags: [openldap, debconf]
+
+- name: Ensure OpenLDAP packages are installed
+  ansible.builtin.package:
+    name: "{{ openldap_packages }}"
+    state: present
+    update_cache: true
+  tags: [openldap, packages]
 
 - name: Ensure slapd service is enabled and running
   ansible.builtin.service:
@@ -127,38 +130,32 @@
 
 # ---- TLS configuration in slapd (cn=config) ----
 
-- name: Configure TLS attributes in cn=config (CA cert)
-  ansible.builtin.command: >
-    ldapmodify -Y EXTERNAL -H ldapi:/// <<'LDIF'
-    dn: cn=config
-    changetype: modify
-    add: olcTLSCACertificateFile
-    olcTLSCACertificateFile: {{ openldap_tls_ca_cert }}
-    LDIF
-  register: tls_ca_result
-  changed_when: "'modifying entry' in tls_ca_result.stdout"
-  failed_when: false
-  tags: [openldap, tls]
-
-- name: Configure TLS certificate + key in cn=config (must be set together)
+- name: Configure TLS certificate, key, and CA in cn=config
+  # Use shell (not command) because the LDIF is fed via heredoc.
+  # Anchor the grep to the real attribute line: ldapsearch also prints a
+  # "# requesting: olcTLSCertificateFile" comment, which used to make this
+  # task skip configuration on every run.
   ansible.builtin.shell: |
     set -e
-    # Only attempt if not already configured.
-    if ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base olcTLSCertificateFile 2>/dev/null | grep -q olcTLSCertificateFile; then
+    if ldapsearch -LLL -Y EXTERNAL -H ldapi:/// -b cn=config -s base olcTLSCertificateFile 2>/dev/null | grep -q '^olcTLSCertificateFile:'; then
       echo "already configured"
       exit 0
     fi
     ldapmodify -Y EXTERNAL -H ldapi:/// <<'LDIF'
     dn: cn=config
     changetype: modify
-    add: olcTLSCertificateFile
+    replace: olcTLSCACertificateFile
+    olcTLSCACertificateFile: {{ openldap_tls_ca_cert }}
+    -
+    replace: olcTLSCertificateFile
     olcTLSCertificateFile: {{ openldap_tls_cert }}
     -
-    add: olcTLSCertificateKeyFile
+    replace: olcTLSCertificateKeyFile
     olcTLSCertificateKeyFile: {{ openldap_tls_key }}
     LDIF
-  register: tls_cert_result
-  changed_when: "'modifying entry' in (tls_cert_result.stdout | default(''))"
+  register: tls_config_result
+  changed_when: "'modifying entry' in tls_config_result.stdout"
+  notify: Restart slapd
   tags: [openldap, tls]
 
 - name: Enable LDAPS in /etc/default/slapd

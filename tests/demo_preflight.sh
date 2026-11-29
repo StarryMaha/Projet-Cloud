@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Quick preflight before a live demo. Does not change anything.
 set -u
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 PASS=0; FAIL=0
 pass() { echo "  [PASS] $1"; PASS=$((PASS+1)); }

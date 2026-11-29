@@ -4,7 +4,7 @@
 # Uses real login page + server-side sessions (no HTTP Basic Auth).
 
 set -u
-BASE="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management"
+BASE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$BASE/app"
 VENV="$APP/.venv"
 COOKIES="/tmp/ldapapp.cookies"

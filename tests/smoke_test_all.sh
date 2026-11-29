@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end smoke test of all currently deployed components (Phases 0-6).
-# Run from WSL: bash /mnt/c/Users/admin/Desktop/Projet\ Cloud/centralized-user-management/tests/smoke_test_all.sh
+# Run from anywhere: bash tests/smoke_test_all.sh
 set -u
 
-ANSIBLE_DIR="/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management/ansible"
+ANSIBLE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../ansible" && pwd)"
 cd "$ANSIBLE_DIR" || { echo "Cannot cd to $ANSIBLE_DIR"; exit 1; }
 
 echo "Loading secrets from Ansible Vault..."

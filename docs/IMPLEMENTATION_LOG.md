@@ -32,7 +32,7 @@
 1. No cloud VM or cloud credentials → realistic target is the existing WSL2 Ubuntu instance. The same Ansible playbooks can later target a real cloud VM by changing only the inventory.
 2. `sudo` requires a password (not passwordless) → unattended Ansible runs need either a one-time passwordless-sudo setup or a vaulted become password.
 3. WSL2 IP is NAT'd and not publicly reachable → services reachable from the Windows host via localhost (WSL port forwarding) and within WSL; UFW still applies for defense-in-depth.
-4. Project workspace created on the Windows side (`C:\Users\admin\Desktop\Projet Cloud\centralized-user-management`), accessible from WSL via `/mnt/c/...` (verified).
+4. Project workspace created on the Windows side (`<repo-path>`), accessible from WSL via `/mnt/c/...` (verified).
 
 ### Files created
 - Directory structure per master prompt (ansible/, configs/, ldap/ldif/, scripts/, tests/, docs/).
@@ -743,3 +743,4 @@ No LDAP ACL or config changes were needed. `/health` is public (anonymous bind +
 - `tests/final_verification.sh --fast`: **7/7 suites PASSED**.
 - `tests/final_verification.sh` (FULL): **8/8 suites PASSED** — smoke 17/17, deployment 15/15, E2E 15/15, app 76/76, Docker 13/13, Jenkins 12/12, Docker Hub 12/12, minikube 23/23.
 - Manual verification PASSED (user confirmed "17: done"). Overall Phase 17 status: VERIFIED. All 17 phases are now VERIFIED.
+

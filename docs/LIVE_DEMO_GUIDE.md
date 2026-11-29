@@ -1,4 +1,4 @@
-# Live demo runbook (for tomorrow)
+# Live demo runbook
 
 Goal: show the complete chain in about **12–15 minutes**:
 
@@ -228,3 +228,4 @@ Use:
 - `vault_test_user_password` → alice LDAP/RADIUS/app login
 - `vault_radius_client_secret` → `radtest`
 - `vault_jenkins_admin_password` → Jenkins UI
+

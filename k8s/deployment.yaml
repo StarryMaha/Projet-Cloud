@@ -22,7 +22,7 @@ spec:
       containers:
         - name: ldap-manager
           image: hydroxide2/ldap-manager:latest
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 5000

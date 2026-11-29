@@ -61,6 +61,7 @@ ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.tx
 | `docs/PROJECT_STATUS.md` | Phase-by-phase verification tracker (0–17) |
 | `docs/IMPLEMENTATION_LOG.md` | Detailed implementation and verification journal |
 | `docs/PHASE15_DOCKERHUB.md` | Docker Hub token and Jenkins credential setup |
+| `docs/LIVE_DEMO_GUIDE.md` | Step-by-step live demo runbook with talking points |
 | `docs/FINAL_REPORT.md` | Final summary, decisions, limitations, results |
 
 ## Tests

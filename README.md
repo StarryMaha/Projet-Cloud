@@ -107,10 +107,9 @@ minikube service ldap-manager --url
 
 IT Student | Networks & Systems
 
-Interests: DevOps, Cloud Computing, Infrastructure & Cybersecurity.
+Interests: Cloud Computing, Infrastructure & Cybersecurity.
 
 ---
 
 *An end-to-end project exploring centralized identity management, network authentication, infrastructure automation, CI/CD, containerization, and Kubernetes.*
 
-Remove the published image linkRemove test-related pipeline wording

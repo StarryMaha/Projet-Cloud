@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Import CSV</h1>
+  <p>Add several users at once from a CSV file.</p>
+</div>
+
+<div class="form-card">
+  <h2>Import users from CSV</h2>
+  <div class="form-note">CSV columns: <span class="mono">uid,cn,sn,mail,password</span> (with a header row). Missing required fields are skipped.</div>
+  <form method="post" enctype="multipart/form-data" id="import-form">
+    <div class="field">
+      <label>CSV file</label>
+      <label class="dropzone" id="dropzone">
+        <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>
+        <div>Drag and drop a CSV file here, or click to browse</div>
+        <div class="file-name" id="file-name">No file selected</div>
+        <input class="sr-only" type="file" name="file" id="file-input" accept=".csv,text/csv" required>
+      </label>
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('users') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-x"></use></svg>Cancel</a>
+      <button class="btn btn-primary" type="submit"><svg class="icon sm" aria-hidden="true"><use href="#i-upload"></use></svg>Import</button>
+    </div>
+  </form>
+</div>
+
+{% if results %}
+<h2 style="font-size:1.1rem;color:var(--heading);margin:24px 0 12px">Import results</h2>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>uid</th><th>Result</th></tr></thead>
+    <tbody>
+      {% for uid, message in results %}
+      <tr><td>{{ uid }}</td><td>{{ message }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var input = document.getElementById('file-input');
+    var zone = document.getElementById('dropzone');
+    var label = document.getElementById('file-name');
+    if (!input || !zone) return;
+    input.addEventListener('change', function () { label.textContent = input.files.length ? input.files[0].name : 'No file selected'; });
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('dragover'); });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) {
+        input.files = e.dataTransfer.files;
+        label.textContent = input.files[0].name;
+      }
+    });
+  });
+</script>
+{% endblock %}

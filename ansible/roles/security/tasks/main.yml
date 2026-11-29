@@ -1,0 +1,149 @@
+---
+# Security hardening — Phase 8.
+
+# ---- 1. LDAP: deny anonymous read access (keep anonymous auth for bind) ----
+
+- name: LDAP — replace permissive ACL so anonymous users cannot read the directory
+  when: security_ldap_deny_anonymous_read | bool
+  ansible.builtin.shell: |
+    set -e
+    current="$(ldapsearch -Y EXTERNAL -H ldapi:/// -b "olcDatabase={1}mdb,cn=config" -s base olcAccess 2>/dev/null | grep 'olcAccess: {3}to \* by \* read' || true)"
+    if [ -z "$current" ]; then
+      echo "ACL already hardened"
+      exit 0
+    fi
+    cat > /etc/ssl/harden-acl.ldif <<'LDIF'
+    dn: olcDatabase={1}mdb,cn=config
+    changetype: modify
+    replace: olcAccess
+    olcAccess: {0}to attrs=userPassword,shadowLastChange by self write by dn.exact="cn=radius,ou=Services,dc=example,dc=com" read by anonymous auth by * none
+    olcAccess: {1}to attrs=shadowLastChange by self write by * read
+    olcAccess: {2}to * by users read by * none
+    LDIF
+    ldapmodify -Y EXTERNAL -H ldapi:/// -f /etc/ssl/harden-acl.ldif
+  register: ldap_acl_harden
+  changed_when: "'modifying entry' in (ldap_acl_harden.stdout | default(''))"
+  tags: [security, ldap]
+
+# ---- 2. Apache: hide version and set security headers ----
+
+- name: Apache — set ServerTokens Prod and ServerSignature Off
+  when: security_apache_harden | bool
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/conf-available/security.conf
+    regexp: "^ServerTokens "
+    line: "ServerTokens Prod"
+  notify: Restart apache2
+  tags: [security, apache]
+
+- name: Apache — ServerSignature Off
+  when: security_apache_harden | bool
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/conf-available/security.conf
+    regexp: "^ServerSignature "
+    line: "ServerSignature Off"
+  notify: Restart apache2
+  tags: [security, apache]
+
+- name: Apache — enable headers module
+  when: security_apache_harden | bool
+  ansible.builtin.command: a2enmod headers
+  register: a2enmod_headers
+  changed_when: "'Enabling module headers' in (a2enmod_headers.stdout | default(''))"
+  notify: Restart apache2
+  tags: [security, apache]
+
+- name: Apache — remove old in-vhost security headers block (if present)
+  when: security_apache_harden | bool
+  ansible.builtin.blockinfile:
+    path: /etc/apache2/sites-available/phpldapadmin-ssl.conf
+    block: ""
+    marker: "# {mark} SECURITY HEADERS"
+    state: absent
+  notify: Restart apache2
+  tags: [security, apache]
+
+- name: Apache — install standalone security headers config
+  when: security_apache_harden | bool
+  ansible.builtin.copy:
+    dest: /etc/apache2/conf-available/zz-security-headers.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      # Security headers (Phase 8) — applies to all vhosts.
+      # Kept in a standalone conf file so the phpldapadmin role's vhost
+      # management (copy task) does not overwrite these headers.
+      Header always set X-Content-Type-Options "nosniff"
+      Header always set X-Frame-Options "DENY"
+      Header always set Referrer-Policy "strict-origin-when-cross-origin"
+      Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  notify: Restart apache2
+  tags: [security, apache]
+
+- name: Apache — enable standalone security headers config
+  when: security_apache_harden | bool
+  ansible.builtin.command: a2enconf zz-security-headers
+  register: a2enconf_headers
+  changed_when: "'Enabling conf' in (a2enconf_headers.stdout | default(''))"
+  notify: Restart apache2
+  tags: [security, apache]
+
+# ---- 3. FreeRADIUS: BlastRADIUS mitigation ----
+
+- name: FreeRADIUS — require Message-Authenticator (BlastRADIUS mitigation)
+  when: security_radius_require_message_authenticator | bool
+  ansible.builtin.blockinfile:
+    path: /etc/freeradius/3.0/sites-enabled/default
+    block: |
+      # Require Message-Authenticator in all Access-Requests (BlastRADIUS mitigation)
+      security {
+        require_message_authenticator = yes
+      }
+    marker: "\t# {mark} SECURITY HARDENING"
+  notify: Restart freeradius
+  tags: [security, radius]
+
+# ---- 4. Remove plaintext config backups ----
+
+- name: Remove config backup files that may contain secrets
+  when: security_remove_config_backups | bool
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/freeradius/3.0/clients.conf.bak
+    - /etc/freeradius/3.0/mods-config/files/authorize.bak
+  tags: [security, cleanup]
+
+# ---- Verification ----
+
+- name: Verify anonymous LDAP read is denied
+  when: security_ldap_deny_anonymous_read | bool
+  ansible.builtin.shell: |
+    result=$(ldapsearch -x -H ldap://127.0.0.1 -b "ou=People,dc=example,dc=com" "(uid=alice)" dn 2>&1)
+    if echo "$result" | grep -q "^dn: uid=alice"; then
+      echo "FAIL: anonymous read still allowed"
+      exit 1
+    fi
+    echo "OK: anonymous read denied"
+  register: anon_check
+  changed_when: false
+  failed_when: "'FAIL' in anon_check.stdout"
+  tags: [security, verify]
+
+- name: Verify Apache config syntax
+  when: security_apache_harden | bool
+  ansible.builtin.command: apache2ctl configtest
+  register: apache_check
+  changed_when: false
+  failed_when: apache_check.rc != 0
+  tags: [security, verify]
+
+- name: Verify FreeRADIUS config syntax
+  when: security_radius_require_message_authenticator | bool
+  ansible.builtin.command: freeradius -C
+  register: radius_check
+  changed_when: false
+  failed_when: radius_check.rc != 0
+  tags: [security, verify]

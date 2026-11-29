@@ -1,0 +1,22 @@
+---
+openldap_packages:
+  - slapd
+  - ldap-utils
+  - python3-ldap
+  - debconf-utils
+
+openldap_domain: "{{ ldap_dns_domain }}"
+openldap_organization: "{{ ldap_organization }}"
+openldap_base_dn: "{{ ldap_base_dn }}"
+openldap_admin_dn: "{{ ldap_admin_dn }}"
+openldap_admin_password: "{{ ldap_admin_password }}"
+
+openldap_tls_ca_cert: /etc/ssl/certs/ldap-ca.crt
+openldap_tls_ca_key: /etc/ssl/private/ldap-ca.key
+openldap_tls_cert: /etc/ssl/certs/ldap-server.crt
+openldap_tls_key: /etc/ssl/private/ldap-server.key
+openldap_tls_san_dns:
+  - localhost
+  - ldap.example.com
+openldap_tls_san_ip:
+  - 127.0.0.1

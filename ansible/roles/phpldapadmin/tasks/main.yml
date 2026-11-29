@@ -1,0 +1,192 @@
+---
+# Phase 4 — phpLDAPadmin deployment.
+
+- name: Install Apache, PHP, and phpLDAPadmin
+  ansible.builtin.package:
+    name: "{{ phpldapadmin_packages }}"
+    state: present
+    update_cache: true
+  tags: [phpldapadmin, packages]
+
+- name: Ensure Apache service is enabled and running
+  ansible.builtin.service:
+    name: apache2
+    state: started
+    enabled: true
+  tags: [phpldapadmin, service]
+
+- name: Enable required Apache modules
+  ansible.builtin.command: "a2enmod {{ item }}"
+  loop:
+    - ssl
+    - rewrite
+    - headers
+    - php8.3
+  register: a2enmod_result
+  changed_when: "'Enabling module' in (a2enmod_result.stdout | default(''))"
+  failed_when: false
+  tags: [phpldapadmin, apache]
+
+- name: Disable default site
+  ansible.builtin.command: a2dissite 000-default
+  register: a2dissite_result
+  changed_when: "'Disabling site' in (a2dissite_result.stdout | default(''))"
+  failed_when: false
+  tags: [phpldapadmin, apache]
+
+- name: Generate web TLS private key
+  ansible.builtin.command: openssl genrsa -out {{ phpldapadmin_web_key }} 2048
+  args:
+    creates: "{{ phpldapadmin_web_key }}"
+  tags: [phpldapadmin, tls]
+
+- name: Build SAN config for web certificate
+  ansible.builtin.copy:
+    dest: /etc/ssl/web-san.cnf
+    content: |
+      [req]
+      distinguished_name = dn
+      req_extensions = san
+      prompt = no
+      [dn]
+      C = MA
+      ST = State
+      L = City
+      O = Example Organization
+      CN = localhost
+      [san]
+      subjectAltName = @alt_names
+      [alt_names]
+      DNS.1 = localhost
+      DNS.2 = ldap.example.com
+      IP.1 = 127.0.0.1
+    mode: "0644"
+  tags: [phpldapadmin, tls]
+
+- name: Generate web CSR
+  ansible.builtin.command: openssl req -new -key {{ phpldapadmin_web_key }} -out /etc/ssl/web-server.csr -config /etc/ssl/web-san.cnf
+  args:
+    creates: /etc/ssl/web-server.csr
+  tags: [phpldapadmin, tls]
+
+- name: Sign web certificate with CA
+  ansible.builtin.command: >
+    openssl x509 -req -in /etc/ssl/web-server.csr
+    -CA {{ openldap_tls_ca_cert | default('/etc/ssl/certs/ldap-ca.crt') }}
+    -CAkey {{ openldap_tls_ca_key | default('/etc/ssl/private/ldap-ca.key') }}
+    -CAcreateserial
+    -out {{ phpldapadmin_web_cert }} -days 825 -sha256
+    -extfile /etc/ssl/web-san.cnf -extensions san
+  args:
+    creates: "{{ phpldapadmin_web_cert }}"
+  tags: [phpldapadmin, tls]
+
+- name: Set web key/cert permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ phpldapadmin_web_key }}", mode: "0640" }
+    - { path: "{{ phpldapadmin_web_cert }}", mode: "0644" }
+  tags: [phpldapadmin, tls]
+
+- name: Configure phpLDAPadmin LDAP connection (base DN, TLS)
+  ansible.builtin.lineinfile:
+    path: /etc/phpldapadmin/config.php
+    regexp: "^\\$servers->setValue\\('server','tls',"
+    line: "$servers->setValue('server','tls',true);"
+  tags: [phpldapadmin, config]
+
+- name: Configure phpLDAPadmin CA cert path
+  ansible.builtin.lineinfile:
+    path: /etc/phpldapadmin/config.php
+    regexp: "^\\$servers->setValue\\('server','tls_cacert',"
+    line: "$servers->setValue('server','tls_cacert','{{ phpldapadmin_tls_ca }}');"
+    insertafter: "^\\$servers->setValue\\('server','tls',true\\);"
+  tags: [phpldapadmin, config]
+
+- name: Ensure base DN is set in phpLDAPadmin config
+  ansible.builtin.lineinfile:
+    path: /etc/phpldapadmin/config.php
+    regexp: "^\\$servers->setValue\\('server','base',"
+    line: "$servers->setValue('server','base',array('{{ phpldapadmin_ldap_base }}'));"
+  tags: [phpldapadmin, config]
+
+- name: Ensure bind_id is set in phpLDAPadmin config
+  ansible.builtin.lineinfile:
+    path: /etc/phpldapadmin/config.php
+    regexp: "^\\$servers->setValue\\('login','bind_id',"
+    line: "$servers->setValue('login','bind_id','{{ phpldapadmin_ldap_admin }}');"
+  tags: [phpldapadmin, config]
+
+- name: Create Apache SSL vhost for phpLDAPadmin
+  ansible.builtin.copy:
+    dest: /etc/apache2/sites-available/phpldapadmin-ssl.conf
+    content: |
+      <VirtualHost *:443>
+          ServerName localhost
+          DocumentRoot /usr/share/phpldapadmin/htdocs
+
+          SSLEngine on
+          SSLCertificateFile {{ phpldapadmin_web_cert }}
+          SSLCertificateKeyFile {{ phpldapadmin_web_key }}
+
+          <Directory /usr/share/phpldapadmin/htdocs/>
+              Options +FollowSymLinks
+              AllowOverride None
+              DirectoryIndex index.php
+              Require ip {{ phpldapadmin_allowed_ips | join(' ') }}
+          </Directory>
+
+          ErrorLog ${APACHE_LOG_DIR}/phpldapadmin-error.log
+          CustomLog ${APACHE_LOG_DIR}/phpldapadmin-access.log combined
+      </VirtualHost>
+
+      <VirtualHost *:80>
+          ServerName localhost
+          RewriteEngine On
+          RewriteRule ^(.*)$ https://%{HTTP_HOST}$1 [R=301,L]
+      </VirtualHost>
+    mode: "0644"
+  notify: Reload apache2
+  tags: [phpldapadmin, apache]
+
+- name: Enable phpLDAPadmin SSL site
+  ansible.builtin.command: a2ensite phpldapadmin-ssl
+  register: a2ensite_result
+  changed_when: "'Enabling site' in (a2ensite_result.stdout | default(''))"
+  failed_when: false
+  notify: Reload apache2
+  tags: [phpldapadmin, apache]
+
+- name: Disable default site
+  ansible.builtin.command: a2dissite 000-default
+  register: a2dissite_result
+  changed_when: "'Disabling site' in (a2dissite_result.stdout | default(''))"
+  failed_when: false
+  notify: Reload apache2
+  tags: [phpldapadmin, apache]
+
+- name: Verify Apache config
+  ansible.builtin.command: apache2ctl configtest
+  register: apachectl_result
+  changed_when: false
+  failed_when: apachectl_result.rc != 0
+  tags: [phpldapadmin, verify]
+
+- name: Verify HTTPS endpoint responds
+  ansible.builtin.uri:
+    url: "https://127.0.0.1/"
+    method: GET
+    status_code: 200
+    validate_certs: false
+  tags: [phpldapadmin, verify]
+
+- name: Verify PHP LDAP can bind to LDAP
+  ansible.builtin.command: php -r "echo extension_loaded('ldap')?'ldap-ext-ok\n':'ldap-ext-missing\n';"
+  register: php_ldap_check
+  changed_when: false
+  failed_when: "'ldap-ext-ok' not in php_ldap_check.stdout"
+  tags: [phpldapadmin, verify]

@@ -1,0 +1,7 @@
+# Service accounts.
+dn: cn=radius,ou=Services,dc=example,dc=com
+objectClass: organizationalRole
+objectClass: simpleSecurityObject
+cn: radius
+description: FreeRADIUS service account
+userPassword: (managed by Ansible Vault)

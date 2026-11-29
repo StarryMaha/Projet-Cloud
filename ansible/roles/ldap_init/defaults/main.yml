@@ -1,0 +1,26 @@
+---
+ldap_init_base_dn: "{{ ldap_base_dn }}"
+ldap_init_admin_dn: "{{ ldap_admin_dn }}"
+ldap_init_admin_password: "{{ ldap_admin_password }}"
+
+ldap_test_users:
+  - uid: alice
+    cn: "Alice Example"
+    sn: Example
+    givenName: Alice
+    mail: "alice@example.com"
+  - uid: bob
+    cn: "Bob Example"
+    sn: Example
+    givenName: Bob
+    mail: "bob@example.com"
+
+ldap_groups:
+  - name: administrators
+    description: "LDAP administrators"
+  - name: students
+    description: "Student users"
+
+ldap_services:
+  - name: radius
+    description: "FreeRADIUS service account"

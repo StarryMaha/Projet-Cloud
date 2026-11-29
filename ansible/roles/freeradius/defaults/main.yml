@@ -1,0 +1,11 @@
+---
+freeradius_packages:
+  - freeradius
+  - freeradius-utils
+  - freeradius-ldap
+
+freeradius_client_name: localhost
+freeradius_client_ip: 127.0.0.1
+freeradius_client_secret: "{{ vault_radius_client_secret }}"
+freeradius_test_user: radtestuser
+freeradius_test_password: RadTestPass123

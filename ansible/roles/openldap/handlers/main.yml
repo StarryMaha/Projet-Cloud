@@ -1,0 +1,13 @@
+---
+- name: Restart slapd
+  ansible.builtin.service:
+    name: slapd
+    state: restarted
+
+- name: Reload slapd
+  ansible.builtin.service:
+    name: slapd
+    state: reloaded
+
+- name: Update CA certificates
+  ansible.builtin.command: update-ca-certificates

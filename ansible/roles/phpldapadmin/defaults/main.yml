@@ -1,0 +1,24 @@
+---
+phpldapadmin_packages:
+  - apache2
+  - php
+  - php-ldap
+  - php-xml
+  - php-mbstring
+  - php-curl
+  - libapache2-mod-php
+  - phpldapadmin
+
+phpldapadmin_ldap_host: "127.0.0.1"
+phpldapadmin_ldap_base: "{{ ldap_base_dn }}"
+phpldapadmin_ldap_admin: "{{ ldap_admin_dn }}"
+phpldapadmin_tls_ca: /etc/ssl/certs/ldap-ca.crt
+
+phpldapadmin_web_cert: /etc/ssl/certs/web-server.crt
+phpldapadmin_web_key: /etc/ssl/private/web-server.key
+phpldapadmin_allowed_ips:
+  - 127.0.0.0/8
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - ::1

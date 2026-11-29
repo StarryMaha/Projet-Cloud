@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ user.uid }}</h1>
+  <p>Account details and group membership from the directory.</p>
+</div>
+
+{% if is_admin %}
+<div class="detail-actions">
+  <a class="btn" href="{{ url_for('user_reset_password', uid=user.uid) }}"><svg class="icon sm" aria-hidden="true"><use href="#i-key"></use></svg>Reset password</a>
+</div>
+{% endif %}
+
+<div class="table-wrap">
+  <table class="detail">
+    <tr><th>DN</th><td class="mono">{{ user.dn }}</td></tr>
+    <tr><th>uid</th><td>{{ user.uid }}</td></tr>
+    <tr><th>cn</th><td>{{ user.cn }}</td></tr>
+    <tr><th>sn</th><td>{{ user.sn }}</td></tr>
+    {% if user.givenName %}<tr><th>givenName</th><td>{{ user.givenName }}</td></tr>{% endif %}
+    <tr><th>mail</th><td>{{ user.mail }}</td></tr>
+    <tr><th>Created</th><td class="mono">{{ user.created }}</td></tr>
+    <tr><th>objectClass</th><td>{{ user.objectClass | join(', ') }}</td></tr>
+  </table>
+</div>
+
+<h2 style="font-size:1.1rem;color:var(--heading);margin:24px 0 12px">Member of ({{ member_of | length }})</h2>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Group</th></tr></thead>
+    <tbody>
+      {% for g in member_of %}
+      <tr><td><a href="{{ url_for('group_detail', cn=g) }}">{{ g }}</a></td></tr>
+      {% else %}
+      <tr><td>No groups</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if is_admin %}
+<div class="detail-actions" style="margin-top:20px">
+  <form method="post" action="{{ url_for('user_delete', uid=user.uid) }}" onsubmit="return confirm('Delete {{ user.uid }}?');">
+    <button class="btn btn-danger" type="submit"><svg class="icon sm" aria-hidden="true"><use href="#i-trash"></use></svg>Delete user</button>
+  </form>
+</div>
+{% endif %}
+<a class="back-link" href="{{ url_for('users') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>Back to users</a>
+{% endblock %}

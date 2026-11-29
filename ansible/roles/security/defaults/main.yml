@@ -1,0 +1,14 @@
+---
+# Security hardening role defaults (Phase 8).
+
+# LDAP: allow anonymous BIND for authentication, but deny anonymous reads.
+security_ldap_deny_anonymous_read: true
+
+# Apache: hide version info and set basic security headers.
+security_apache_harden: true
+
+# FreeRADIUS: BlastRADIUS mitigation (require Message-Authenticator in Access-Requests).
+security_radius_require_message_authenticator: true
+
+# Remove plaintext config backup files that may contain secrets.
+security_remove_config_backups: true

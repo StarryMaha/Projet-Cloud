@@ -1,0 +1,26 @@
+---
+# Common role defaults (Phase 1 infrastructure baseline).
+
+common_packages:
+  - ansible
+  - ufw
+  - python3-apt
+
+# Passwordless sudo drop-in for the Ansible control user.
+common_sudo_user: hydro
+common_sudo_file: /etc/sudoers.d/90-hydro-nopasswd
+
+# UFW: deny incoming by default, allow outgoing and routed (Docker on WSL2).
+common_ufw_default_incoming: deny
+common_ufw_default_outgoing: allow
+common_ufw_default_routed: allow
+
+# Private ranges allowed to reach LDAP/web admin. RADIUS is localhost-only.
+common_private_ranges:
+  - "127.0.0.0/8"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+
+# WSL2-specific settings. Set to false on a real cloud VM.
+common_is_wsl: true

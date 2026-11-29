@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>{{ group.cn }}</h1>
+  <p>Group details and membership.</p>
+</div>
+
+{% if is_admin %}
+<div class="detail-actions">
+  <a class="btn" href="{{ url_for('group_edit', cn=group.cn) }}"><svg class="icon sm" aria-hidden="true"><use href="#i-edit"></use></svg>Edit group</a>
+  <form method="post" action="{{ url_for('group_delete', cn=group.cn) }}" onsubmit="return confirm('Delete group {{ group.cn }}?');">
+    <button class="btn btn-danger" type="submit"><svg class="icon sm" aria-hidden="true"><use href="#i-trash"></use></svg>Delete group</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="table-wrap">
+  <table class="detail">
+    <tr><th>DN</th><td class="mono">{{ group.dn }}</td></tr>
+    <tr><th>Description</th><td>{{ group.description or '—' }}</td></tr>
+    <tr><th>Members</th><td><span class="badge navy">{{ members | length }}</span></td></tr>
+  </table>
+</div>
+
+<h2 style="font-size:1.1rem;color:var(--heading);margin:24px 0 12px">Members</h2>
+<div class="table-wrap">
+  <table class="data-table" id="group-members-table" data-table>
+    <thead><tr><th>Member</th><th>DN</th>{% if is_admin %}<th>Actions</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for m in members %}
+      <tr data-row>
+        <td><div class="person"><span class="avatar">{{ (m.uid or '?')[:1] }}</span><a href="{{ url_for('user_detail', uid=m.uid) }}">{{ m.uid }}</a></div></td>
+        <td class="mono small">{{ m.dn }}</td>
+        {% if is_admin %}
+        <td>
+          <form method="post" action="{{ url_for('group_member_remove', cn=group.cn, uid=m.uid) }}" onsubmit="return confirm('Remove {{ m.uid }} from {{ group.cn }}?');">
+            <button class="icon-btn danger" type="submit" aria-label="Remove {{ m.uid }}" title="Remove member"><svg class="icon sm" aria-hidden="true"><use href="#i-x"></use></svg></button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr data-empty><td colspan="{{ 3 if is_admin else 2 }}">No members</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="table-footer" data-pagination-for="group-members-table">
+  <div class="footer-left"><label>Rows per page <select class="rows-select" data-rows><option selected>25</option><option>50</option></select></label><span data-count></span></div>
+  <div class="footer-right"><div class="pagination" data-pages></div></div>
+</div>
+
+{% if is_admin %}
+<h2 style="font-size:1.1rem;color:var(--heading);margin:24px 0 12px">Add a member</h2>
+<div class="form-card" style="max-width:520px">
+  <form method="post" action="{{ url_for('group_member_add', cn=group.cn) }}">
+    <div class="field">
+      <label for="uid">User</label>
+      <select id="uid" class="select" name="uid" required style="width:100%">
+        {% for u in all_users %}
+        {% if u.dn.lower() not in member_dns %}<option value="{{ u.uid }}">{{ u.uid }} — {{ u.cn }}</option>{% endif %}
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><svg class="icon sm" aria-hidden="true"><use href="#i-plus"></use></svg>Add member</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<a class="back-link" href="{{ url_for('groups') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>Back to groups</a>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Users</h1>
+  <p>Manage directory users and their account details.</p>
+</div>
+
+<div class="toolbar">
+  <label class="search-input">
+    <svg class="icon sm" aria-hidden="true"><use href="#i-search"></use></svg>
+    <input class="input" type="search" data-filter-for="users-table" placeholder="Search" aria-label="Search users">
+  </label>
+  <label class="search-input">
+    <svg class="icon sm" aria-hidden="true"><use href="#i-calendar"></use></svg>
+    <select class="select" data-date-for="users-table" aria-label="Filter by creation date">
+      <option value="all">Any date</option>
+      <option value="30d">Last 30 days</option>
+      <option value="90d">Last 90 days</option>
+      <option value="365d">Last year</option>
+    </select>
+  </label>
+  <span class="toolbar-spacer"></span>
+  <a class="btn" href="{{ url_for('users_export') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-download"></use></svg>Export</a>
+  {% if is_admin %}
+  <a class="btn" href="{{ url_for('users_import') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-upload"></use></svg>Import CSV</a>
+  <a class="btn btn-primary" href="{{ url_for('user_new') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-plus"></use></svg>Add User</a>
+  {% endif %}
+</div>
+
+<div class="table-wrap">
+  <table class="data-table" id="users-table" data-table>
+    <thead>
+      <tr>
+        <th><input class="checkbox" type="checkbox" aria-label="Select all visible users" data-select-all></th>
+        <th data-sort>Full Name <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Email <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Username <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Created date <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in users %}
+      <tr data-row data-date="{{ u.created or '' }}">
+        <td><input class="checkbox row-check" type="checkbox" aria-label="Select {{ u.uid }}"></td>
+        <td>
+          <div class="person">
+            <span class="avatar">{{ (u.cn or u.uid)[:1] }}</span>
+            <a href="{{ url_for('user_detail', uid=u.uid) }}">{{ u.cn }}</a>
+          </div>
+        </td>
+        <td>{{ u.mail }}</td>
+        <td><span class="badge navy">{{ u.uid }}</span></td>
+        <td class="small muted">{{ u.created or '—' }}</td>
+        <td>
+          {% if is_admin %}
+          <div class="row-actions">
+            <form method="get" action="{{ url_for('user_reset_password', uid=u.uid) }}">
+              <button class="icon-btn slate" type="submit" aria-label="Reset password for {{ u.uid }}" title="Reset password">
+                <svg class="icon sm" aria-hidden="true"><use href="#i-key"></use></svg>
+              </button>
+            </form>
+            <form method="post" action="{{ url_for('user_delete', uid=u.uid) }}" onsubmit="return confirm('Delete {{ u.uid }}?');">
+              <button class="icon-btn danger" type="submit" aria-label="Delete user {{ u.uid }}" title="Delete user">
+                <svg class="icon sm" aria-hidden="true"><use href="#i-trash"></use></svg>
+              </button>
+            </form>
+          </div>
+          {% else %}<span class="muted">—</span>{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr data-empty><td colspan="6">No users found</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="table-footer" data-pagination-for="users-table">
+  <div class="footer-left">
+    <label>Rows per page
+      <select class="rows-select" data-rows>
+        <option>10</option><option selected>25</option><option>50</option><option>100</option>
+      </select>
+    </label>
+    <span data-count></span>
+  </div>
+  <div class="footer-right"><div class="pagination" data-pages></div></div>
+</div>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var all = document.querySelector('[data-select-all]');
+    if (!all) return;
+    all.addEventListener('change', function () {
+      document.querySelectorAll('.row-check').forEach(function (c) { c.checked = all.checked; });
+    });
+  });
+</script>
+{% endblock %}

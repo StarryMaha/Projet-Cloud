@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Health</h1>
+  <p>Live status of the directory connection used by this application.</p>
+</div>
+
+<div class="health-grid">
+  <div class="card health-card">
+    <span class="status-dot {{ 'ok' if ldap_ok else 'down' }}" style="margin-top:5px"></span>
+    <div>
+      <div class="health-label">LDAP connection</div>
+      <div class="health-detail">{{ ldap_message }}</div>
+    </div>
+  </div>
+  <div class="card health-card">
+    <span class="status-dot {{ 'ok' if ldap_ok else 'down' }}" style="margin-top:5px"></span>
+    <div>
+      <div class="health-label">LDAPS bind</div>
+      <div class="health-detail">Certificate verification against the configured CA.</div>
+    </div>
+  </div>
+  <div class="card health-card">
+    <span class="status-dot ok" style="margin-top:5px"></span>
+    <div>
+      <div class="health-label">Directory base</div>
+      <div class="health-detail mono">{{ base_dn }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="info-strip" style="margin-top:20px">
+  <svg class="icon sm" aria-hidden="true"><use href="#i-clock"></use></svg>
+  Last checked: {{ checked_at }} — host <span class="mono">{{ host }}</span>
+</div>
+<p><a href="{{ url_for('health') }}">View raw health JSON →</a></p>
+{% endblock %}

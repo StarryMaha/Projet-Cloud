@@ -1,0 +1,272 @@
+---
+# Phase 2 — OpenLDAP deployment role.
+
+- name: Ensure OpenLDAP packages are installed
+  ansible.builtin.package:
+    name: "{{ openldap_packages }}"
+    state: present
+    update_cache: true
+  tags: [openldap, packages]
+
+- name: Preseed slapd debconf answers (domain / organization / admin password)
+  ansible.builtin.debconf:
+    name: slapd
+    question: "{{ item.question }}"
+    value: "{{ item.value }}"
+    vtype: "{{ item.vtype }}"
+  loop:
+    - { question: "slapd/internal/generated_adminpw", value: "{{ openldap_admin_password }}", vtype: "password" }
+    - { question: "slapd/internal/adminpw", value: "{{ openldap_admin_password }}", vtype: "password" }
+    - { question: "slapd/password1", value: "{{ openldap_admin_password }}", vtype: "password" }
+    - { question: "slapd/password2", value: "{{ openldap_admin_password }}", vtype: "password" }
+    - { question: "slapd/domain", value: "{{ openldap_domain }}", vtype: "string" }
+    - { question: "slapd/organization", value: "{{ openldap_organization }}", vtype: "string" }
+    - { question: "slapd/backend", value: "MDB", vtype: "select" }
+    - { question: "slapd/purge_database", value: "false", vtype: "boolean" }
+    - { question: "slapd/move_old_database", value: "true", vtype: "boolean" }
+    - { question: "slapd/no_configuration", value: "false", vtype: "boolean" }
+    - { question: "slapd/allow_ldap_v2", value: "false", vtype: "boolean" }
+  changed_when: false
+  tags: [openldap, debconf]
+
+- name: Ensure slapd service is enabled and running
+  ansible.builtin.service:
+    name: slapd
+    state: started
+    enabled: true
+  tags: [openldap, service]
+
+# ---- TLS certificate generation ----
+
+- name: Ensure TLS private key directory permissions
+  ansible.builtin.file:
+    path: /etc/ssl/private
+    state: directory
+    mode: "0750"
+  tags: [openldap, tls]
+
+- name: Generate OpenLDAP CA private key
+  ansible.builtin.command: openssl genrsa -out {{ openldap_tls_ca_key }} 4096
+  args:
+    creates: "{{ openldap_tls_ca_key }}"
+  tags: [openldap, tls]
+
+- name: Generate OpenLDAP CA certificate
+  ansible.builtin.command: >
+    openssl req -new -x509 -days 3650 -key {{ openldap_tls_ca_key }}
+    -out {{ openldap_tls_ca_cert }}
+    -subj "/C=MA/ST=State/L=City/O=Example Organization/CN=Centralized User Management CA"
+  args:
+    creates: "{{ openldap_tls_ca_cert }}"
+  tags: [openldap, tls]
+
+- name: Generate OpenLDAP server private key
+  ansible.builtin.command: openssl genrsa -out {{ openldap_tls_key }} 2048
+  args:
+    creates: "{{ openldap_tls_key }}"
+  tags: [openldap, tls]
+
+- name: Build SAN config for server certificate
+  ansible.builtin.copy:
+    dest: /etc/ssl/openldap-san.cnf
+    content: |
+      [req]
+      distinguished_name = dn
+      req_extensions = san
+      prompt = no
+      [dn]
+      C = MA
+      ST = State
+      L = City
+      O = Example Organization
+      CN = ldap.example.com
+      [san]
+      subjectAltName = @alt_names
+      [alt_names]
+      {% for d in openldap_tls_san_dns %}DNS.{{ loop.index }} = {{ d }}
+      {% endfor %}{% for ip in openldap_tls_san_ip %}IP.{{ loop.index }} = {{ ip }}
+      {% endfor %}
+    mode: "0644"
+  tags: [openldap, tls]
+
+- name: Generate server CSR
+  ansible.builtin.command: openssl req -new -key {{ openldap_tls_key }} -out /etc/ssl/ldap-server.csr -config /etc/ssl/openldap-san.cnf
+  args:
+    creates: /etc/ssl/ldap-server.csr
+  tags: [openldap, tls]
+
+- name: Sign server certificate with CA
+  ansible.builtin.command: >
+    openssl x509 -req -in /etc/ssl/ldap-server.csr
+    -CA {{ openldap_tls_ca_cert }} -CAkey {{ openldap_tls_ca_key }} -CAcreateserial
+    -out {{ openldap_tls_cert }} -days 825 -sha256
+    -extfile /etc/ssl/openldap-san.cnf -extensions san
+  args:
+    creates: "{{ openldap_tls_cert }}"
+  tags: [openldap, tls]
+
+- name: Set TLS key/cert file permissions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: openldap
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ openldap_tls_ca_key }}", mode: "0640" }
+    - { path: "{{ openldap_tls_key }}", mode: "0640" }
+    - { path: "{{ openldap_tls_ca_cert }}", mode: "0644" }
+    - { path: "{{ openldap_tls_cert }}", mode: "0644" }
+  tags: [openldap, tls]
+
+- name: Ensure openldap user is in ssl-cert group
+  ansible.builtin.user:
+    name: openldap
+    groups: ssl-cert
+    append: true
+  tags: [openldap, tls]
+
+# ---- TLS configuration in slapd (cn=config) ----
+
+- name: Configure TLS attributes in cn=config (CA cert)
+  ansible.builtin.command: >
+    ldapmodify -Y EXTERNAL -H ldapi:/// <<'LDIF'
+    dn: cn=config
+    changetype: modify
+    add: olcTLSCACertificateFile
+    olcTLSCACertificateFile: {{ openldap_tls_ca_cert }}
+    LDIF
+  register: tls_ca_result
+  changed_when: "'modifying entry' in tls_ca_result.stdout"
+  failed_when: false
+  tags: [openldap, tls]
+
+- name: Configure TLS certificate + key in cn=config (must be set together)
+  ansible.builtin.shell: |
+    set -e
+    # Only attempt if not already configured.
+    if ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base olcTLSCertificateFile 2>/dev/null | grep -q olcTLSCertificateFile; then
+      echo "already configured"
+      exit 0
+    fi
+    ldapmodify -Y EXTERNAL -H ldapi:/// <<'LDIF'
+    dn: cn=config
+    changetype: modify
+    add: olcTLSCertificateFile
+    olcTLSCertificateFile: {{ openldap_tls_cert }}
+    -
+    add: olcTLSCertificateKeyFile
+    olcTLSCertificateKeyFile: {{ openldap_tls_key }}
+    LDIF
+  register: tls_cert_result
+  changed_when: "'modifying entry' in (tls_cert_result.stdout | default(''))"
+  tags: [openldap, tls]
+
+- name: Enable LDAPS in /etc/default/slapd
+  ansible.builtin.lineinfile:
+    path: /etc/default/slapd
+    regexp: '^SLAPD_SERVICES='
+    line: 'SLAPD_SERVICES="ldap:/// ldapi:/// ldaps:///"'
+  notify: Restart slapd
+  tags: [openldap, tls]
+
+- name: Add CA to system trust store
+  ansible.builtin.copy:
+    src: "{{ openldap_tls_ca_cert }}"
+    dest: /usr/local/share/ca-certificates/ldap-ca.crt
+    remote_src: true
+    mode: "0644"
+  notify: Update CA certificates
+  tags: [openldap, tls]
+
+- name: Update CA certificates (handler trigger)
+  ansible.builtin.command: update-ca-certificates
+  when: false
+  tags: [openldap, tls]
+
+# ---- Password hashing policy ----
+
+- name: Remove deprecated global password hash setting
+  ansible.builtin.shell: |
+    set -e
+    if ! ldapsearch -Y EXTERNAL -H ldapi:/// -b cn=config -s base olcPasswordHash 2>/dev/null | grep -q 'olcPasswordHash:'; then
+      echo "already absent"
+      exit 0
+    fi
+    cat > /etc/ssl/remove-global-pwhash.ldif <<'LDIF'
+    dn: cn=config
+    changetype: modify
+    delete: olcPasswordHash
+    LDIF
+    ldapmodify -Y EXTERNAL -H ldapi:/// -f /etc/ssl/remove-global-pwhash.ldif
+  register: pwhash_remove
+  changed_when: "'modifying entry' in (pwhash_remove.stdout | default(''))"
+  tags: [openldap, security]
+
+- name: Set password hash to SSHA on frontend database (non-deprecated location)
+  ansible.builtin.shell: |
+    set -e
+    if ldapsearch -Y EXTERNAL -H ldapi:/// -b "olcDatabase={-1}frontend,cn=config" -s base olcPasswordHash 2>/dev/null | grep -q 'olcPasswordHash: {SSHA}'; then
+      echo "already set"
+      exit 0
+    fi
+    cat > /etc/ssl/frontend-pwhash.ldif <<'LDIF'
+    dn: olcDatabase={-1}frontend,cn=config
+    changetype: modify
+    replace: olcPasswordHash
+    olcPasswordHash: {SSHA}
+    LDIF
+    ldapmodify -Y EXTERNAL -H ldapi:/// -f /etc/ssl/frontend-pwhash.ldif
+  register: pwhash_frontend
+  changed_when: "'modifying entry' in (pwhash_frontend.stdout | default(''))"
+  tags: [openldap, security]
+
+# ---- Client ldap.conf ----
+
+- name: Configure client ldap.conf to trust the CA
+  ansible.builtin.lineinfile:
+    path: /etc/ldap/ldap.conf
+    regexp: '^TLS_CACERT'
+    line: "TLS_CACERT {{ openldap_tls_ca_cert }}"
+  tags: [openldap, tls]
+
+# ---- Organization name fix ----
+
+- name: Ensure base entry organization (o) attribute is set
+  ansible.builtin.shell: |
+    LDAP_ADMIN_PW="{{ openldap_admin_password }}"
+    cat > /tmp/fixorg.ldif <<EOF
+    dn: {{ openldap_base_dn }}
+    changetype: modify
+    replace: o
+    o: {{ openldap_organization }}
+    EOF
+    ldapmodify -x -H ldap://127.0.0.1 -D "{{ openldap_admin_dn }}" -w "$LDAP_ADMIN_PW" -f /tmp/fixorg.ldif || true
+  changed_when: false
+  tags: [openldap]
+
+# ---- Verification ----
+
+- name: Verify slapd is running
+  ansible.builtin.command: systemctl is-active slapd
+  register: slapd_status
+  changed_when: false
+  failed_when: slapd_status.rc != 0
+  tags: [openldap, verify]
+
+- name: Verify LDAP admin bind (ldapwhoami)
+  ansible.builtin.command: >
+    ldapwhoami -x -H ldap://127.0.0.1
+    -D {{ openldap_admin_dn }} -w {{ openldap_admin_password }}
+  register: whoami_result
+  changed_when: false
+  failed_when: "'dn:' not in whoami_result.stdout"
+  tags: [openldap, verify]
+
+- name: Verify base DN is queryable
+  ansible.builtin.command: >
+    ldapsearch -x -H ldap://127.0.0.1 -b {{ openldap_base_dn }}
+    -D {{ openldap_admin_dn }} -w {{ openldap_admin_password }} -s base
+  register: basesearch_result
+  changed_when: false
+  failed_when: "'result: 0 Success' not in basesearch_result.stdout"
+  tags: [openldap, verify]

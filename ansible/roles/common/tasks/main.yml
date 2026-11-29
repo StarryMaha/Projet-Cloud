@@ -1,0 +1,111 @@
+---
+# Common role — Phase 1 infrastructure baseline, now fully automated.
+
+- name: Install baseline packages
+  ansible.builtin.package:
+    name: "{{ common_packages }}"
+    state: present
+    update_cache: true
+  tags: [common, packages]
+
+- name: Ensure passwordless sudo drop-in for Ansible become
+  ansible.builtin.copy:
+    dest: "{{ common_sudo_file }}"
+    owner: root
+    group: root
+    mode: "0440"
+    content: |
+      # Managed by centralized-user-management project (Ansible common role).
+      # Grants passwordless sudo to the {{ common_sudo_user }} user for Ansible become.
+      {{ common_sudo_user }} ALL=(ALL) NOPASSWD: ALL
+    validate: "visudo -cf %s"
+  tags: [common, sudo]
+
+- name: Allow routed traffic for Docker compatibility (UFW default)
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: "^DEFAULT_FORWARD_POLICY="
+    line: 'DEFAULT_FORWARD_POLICY="ACCEPT"'
+  tags: [common, ufw]
+
+- name: Set UFW default policies
+  community.general.ufw:
+    default: deny
+    direction: incoming
+  tags: [common, ufw]
+
+- name: Set UFW default outgoing policy
+  community.general.ufw:
+    default: allow
+    direction: outgoing
+  tags: [common, ufw]
+
+- name: Set UFW default routed policy
+  community.general.ufw:
+    default: allow
+    direction: routed
+  tags: [common, ufw]
+
+- name: Allow loopback traffic
+  community.general.ufw:
+    rule: allow
+    direction: in
+    interface: lo
+  tags: [common, ufw]
+
+- name: Allow LDAP and LDAPS from private ranges
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.0 }}"
+    proto: tcp
+    src: "{{ item.1 }}"
+  loop: "{{ [389, 636] | product(common_private_ranges) | list }}"
+  tags: [common, ufw]
+
+- name: Allow web admin (HTTP/HTTPS) from private ranges
+  community.general.ufw:
+    rule: allow
+    port: "{{ item.0 }}"
+    proto: tcp
+    src: "{{ item.1 }}"
+  loop: "{{ [80, 443] | product(common_private_ranges) | list }}"
+  tags: [common, ufw]
+
+- name: Allow RADIUS auth/accounting from localhost only
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: udp
+    src: "127.0.0.0/8"
+  loop: [1812, 1813]
+  tags: [common, ufw]
+
+- name: Ensure UFW is enabled
+  community.general.ufw:
+    state: enabled
+  tags: [common, ufw]
+
+- name: WSL2 — ensure systemd, default user, and automount metadata
+  when: common_is_wsl | bool
+  ansible.builtin.copy:
+    dest: /etc/wsl.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [boot]
+      systemd=true
+
+      [user]
+      default=hydro
+
+      [automount]
+      options = "metadata"
+  tags: [common, wsl]
+
+- name: Verify UFW is active
+  ansible.builtin.command: ufw status
+  register: ufw_status
+  changed_when: false
+  failed_when: "'Status: active' not in ufw_status.stdout"
+  tags: [common, verify]

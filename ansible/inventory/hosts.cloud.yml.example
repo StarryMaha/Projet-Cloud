@@ -1,0 +1,21 @@
+---
+# Example inventory for a real cloud VM (Phase 7).
+# Copy to hosts.yml and adjust when migrating from WSL2 to a cloud provider.
+#
+# Differences from the WSL2 inventory:
+#   - ansible_connection: ssh (instead of local)
+#   - ansible_host: public/private IP of the VM (instead of 127.0.0.1)
+#   - ansible_user: your SSH user (instead of hydro)
+#   - common_is_wsl: false (skips WSL-specific /etc/wsl.conf and systemd-user settings)
+#   - ansible_python_interpreter: auto (instead of fixed /usr/bin/python3)
+
+all:
+  hosts:
+    ldap-server:
+      ansible_host: 203.0.113.10        # <-- replace with your VM IP
+      ansible_connection: ssh
+      ansible_user: ubuntu              # <-- replace with your SSH user
+      ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+  vars:
+    ansible_python_interpreter: auto
+    common_is_wsl: false

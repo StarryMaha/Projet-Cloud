@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Edit group</h1>
+  <p>Update the description for {{ group.cn }}.</p>
+</div>
+
+<div class="form-card">
+  <h2>{{ group.cn }}</h2>
+  <form method="post">
+    <div class="field">
+      <label for="description">Description</label>
+      <input id="description" class="input" name="description" value="{{ group.description or '' }}" placeholder="Team description">
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('group_detail', cn=group.cn) }}">
+        <svg class="icon sm" aria-hidden="true"><use href="#i-x"></use></svg>Cancel
+      </a>
+      <button class="btn btn-primary" type="submit">
+        <svg class="icon sm" aria-hidden="true"><use href="#i-check"></use></svg>Save changes
+      </button>
+    </div>
+  </form>
+</div>
+<a class="back-link" href="{{ url_for('groups') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>Back to groups</a>
+{% endblock %}

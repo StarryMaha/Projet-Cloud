@@ -1,0 +1,45 @@
+---
+# Non-secret configuration variables.
+# Secrets (passwords, keys) MUST live in group_vars/vault.yml (Ansible Vault).
+
+project_name: centralized-user-management
+base_os: ubuntu
+os_version: "24.04"
+
+# LDAP
+ldap_domain: dc=example,dc=com
+ldap_dns_domain: example.com
+ldap_organization: "Example Organization"
+ldap_base_dn: "dc=example,dc=com"
+ldap_admin_dn: "cn=admin,dc=example,dc=com"
+ldap_admin_password: "{{ vault_ldap_admin_password }}"
+
+# People / groups
+ldap_people_ou: "ou=People,dc=example,dc=com"
+ldap_groups_ou: "ou=Groups,dc=example,dc=com"
+ldap_services_ou: "ou=Services,dc=example,dc=com"
+
+# FreeRADIUS service account in LDAP
+radius_service_dn: "cn=radius,ou=Services,dc=example,dc=com"
+radius_service_password: "{{ vault_radius_service_password }}"
+
+# TLS
+tls_country: "MA"
+tls_state: "State"
+tls_locality: "City"
+tls_org: "Example Organization"
+tls_cn: "ldap.example.com"
+tls_cert_path: /etc/ssl/certs/ldap-server.crt
+tls_key_path: /etc/ssl/private/ldap-server.key
+tls_ca_path: /etc/ssl/certs/ldap-ca.crt
+
+# Firewall
+allowed_ssh_sources:
+  - "127.0.0.0/8"
+  - "10.0.0.0/8"
+  - "172.16.0.0/12"
+  - "192.168.0.0/16"
+radius_clients:
+  - name: localhost
+    ip: 127.0.0.1
+    secret: "{{ vault_radius_client_secret }}"

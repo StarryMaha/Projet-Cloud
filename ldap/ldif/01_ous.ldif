@@ -1,0 +1,15 @@
+# Organizational units for the centralized user management directory.
+dn: ou=People,dc=example,dc=com
+objectClass: organizationalUnit
+ou: People
+description: User accounts
+
+dn: ou=Groups,dc=example,dc=com
+objectClass: organizationalUnit
+ou: Groups
+description: User groups
+
+dn: ou=Services,dc=example,dc=com
+objectClass: organizationalUnit
+ou: Services
+description: Service accounts

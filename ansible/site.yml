@@ -1,0 +1,20 @@
+---
+- name: Deploy centralized user management infrastructure
+  hosts: all
+  become: true
+
+  roles:
+    - role: common
+      tags: [common]
+    - role: openldap
+      tags: [openldap]
+    - role: ldap_init
+      tags: [ldap_init]
+    - role: phpldapadmin
+      tags: [phpldapadmin]
+    - role: freeradius
+      tags: [freeradius]
+    - role: security
+      tags: [security]
+
+  # Roles will be enabled phase by phase as they are implemented and verified.

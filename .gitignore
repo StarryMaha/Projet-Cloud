@@ -1,0 +1,43 @@
+# Secrets / vault
+*.vault
+vault_pass.txt
+group_vars/vault.yml
+group_vars/all/vault.yml
+**/group_vars/all/vault.yml
+ansible/group_vars/all/vault.yml
+.vault_pass.txt
+ansible/.vault_pass.txt
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+
+# Ansible
+*.retry
+.ansible/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+app/.venv/
+
+# Runtime app state
+*.db
+.sessions/
+app/.sessions/
+
+# Temporary
+tmp/
+temp/

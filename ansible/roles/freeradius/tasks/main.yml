@@ -1,0 +1,128 @@
+---
+# Phase 5 — FreeRADIUS deployment (independent of LDAP).
+
+- name: Install FreeRADIUS packages
+  ansible.builtin.package:
+    name: "{{ freeradius_packages }}"
+    state: present
+    update_cache: true
+  tags: [freeradius, packages]
+
+- name: Ensure FreeRADIUS service is enabled and running
+  ansible.builtin.service:
+    name: freeradius
+    state: started
+    enabled: true
+  tags: [freeradius, service]
+
+- name: Configure localhost RADIUS client secret
+  ansible.builtin.replace:
+    path: /etc/freeradius/3.0/clients.conf
+    regexp: '^\s*secret\s*=\s*testing123\s*$'
+    replace: "\tsecret = {{ freeradius_client_secret }}"
+  notify: Restart freeradius
+  tags: [freeradius, client]
+
+- name: Remove temporary local test user (LDAP integration proven in Phase 6)
+  ansible.builtin.blockinfile:
+    path: /etc/freeradius/3.0/mods-config/files/authorize
+    block: ""
+    marker: "# {mark} ANSIBLE MANAGED TEST USER"
+    state: absent
+  notify: Restart freeradius
+  tags: [freeradius, testuser]
+
+- name: Fix ownership of authorize file
+  ansible.builtin.file:
+    path: /etc/freeradius/3.0/mods-config/files/authorize
+    owner: freerad
+    group: freerad
+    mode: "0640"
+  tags: [freeradius, permissions]
+
+# ---- Phase 6: OpenLDAP integration ----
+
+- name: Enable FreeRADIUS LDAP module
+  ansible.builtin.file:
+    src: /etc/freeradius/3.0/mods-available/ldap
+    dest: /etc/freeradius/3.0/mods-enabled/ldap
+    state: link
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Configure LDAP module server (LDAPS)
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: "^[ \t]*server = "
+    line: "\tserver = 'ldaps://127.0.0.1'"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Configure LDAP module identity (service account)
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: "^[ \\t]*#?[ \\t]*identity[ \\t]*="
+    line: "\tidentity = 'cn=radius,ou=Services,{{ ldap_base_dn }}'"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Configure LDAP module password (vault)
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: "^[ \\t]*#?[ \\t]*password[ \\t]*="
+    line: "\tpassword = '{{ vault_radius_service_password }}'"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Configure LDAP module base_dn
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: "^[ \t]*base_dn = 'dc="
+    line: "\tbase_dn = '{{ ldap_base_dn }}'"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Configure LDAP module CA cert
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: "^[ \\t]*#?[ \\t]*ca_file"
+    line: "\t\tca_file = /etc/ssl/certs/ldap-ca.crt"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Configure LDAP module require_cert
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/mods-available/ldap
+    regexp: "^[ \\t]*#?[ \\t]*require_cert"
+    line: "\t\trequire_cert = 'demand'"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Ensure LDAP is enabled in default site authorize section
+  ansible.builtin.lineinfile:
+    path: /etc/freeradius/3.0/sites-enabled/default
+    regexp: '^\t-ldap$'
+    line: "\t-ldap"
+  notify: Restart freeradius
+  tags: [freeradius, ldap]
+
+- name: Validate FreeRADIUS configuration
+  ansible.builtin.command: freeradius -C
+  register: fr_config_check
+  changed_when: false
+  failed_when: fr_config_check.rc != 0
+  tags: [freeradius, verify]
+
+- name: Verify FreeRADIUS is listening on 1812/1813
+  ansible.builtin.command: ss -lun
+  register: ss_output
+  changed_when: false
+  failed_when: "'1812' not in ss_output.stdout"
+  tags: [freeradius, verify]
+
+- name: Verify radtest tool is available
+  ansible.builtin.command: which radtest
+  register: radtest_check
+  changed_when: false
+  failed_when: radtest_check.rc != 0
+  tags: [freeradius, verify]

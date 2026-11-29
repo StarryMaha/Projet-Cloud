@@ -1,0 +1,10 @@
+---
+- name: Restart freeradius
+  ansible.builtin.service:
+    name: freeradius
+    state: restarted
+
+- name: Reload freeradius
+  ansible.builtin.service:
+    name: freeradius
+    state: reloaded

@@ -1,0 +1,12 @@
+# Groups. member attributes are managed by Ansible (exact state).
+dn: cn=administrators,ou=Groups,dc=example,dc=com
+objectClass: groupOfNames
+cn: administrators
+description: LDAP administrators
+member: uid=alice,ou=People,dc=example,dc=com
+
+dn: cn=students,ou=Groups,dc=example,dc=com
+objectClass: groupOfNames
+cn: students
+description: Student users
+member: uid=bob,ou=People,dc=example,dc=com

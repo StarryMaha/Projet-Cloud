@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" id="html-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login — {{ app_title }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('ldapmgr-theme') || 'light';
+        document.getElementById('html-root').setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="login-page">
+  {% include '_icons.html' %}
+  <div class="login-card">
+    <div class="login-brand">
+      <span class="brand-mark"><svg class="icon lg" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+      {{ app_title }}
+    </div>
+    <h1>Sign in</h1>
+    <p class="muted" style="text-align:center;margin:0 0 22px">Use your LDAP account to continue</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alerts">
+          {% for category, message in messages %}
+            <div class="alert {{ 'success' if category in ['success', 'ok'] else 'error' }}" role="status">
+              <svg class="icon sm" aria-hidden="true"><use href="#i-{{ 'check' if category in ['success', 'ok'] else 'alert' }}"></use></svg>
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('login') }}">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" class="input" name="username" required autofocus autocomplete="username" placeholder="admin or alice">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" class="input" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit">
+        <svg class="icon sm" aria-hidden="true"><use href="#i-logout"></use></svg>Sign in
+      </button>
+    </form>
+    <p class="small muted" style="margin-top:18px">Use your <strong>uid</strong> (e.g. <span class="mono">alice</span>). DNs, cn and mail are not accepted. The LDAP admin logs in as <span class="mono">admin</span>.</p>
+  </div>
+</body>
+</html>

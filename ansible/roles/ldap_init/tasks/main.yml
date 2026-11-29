@@ -1,0 +1,151 @@
+---
+# Phase 3 — LDAP directory structure.
+
+- name: Ensure password hash is SSHA on frontend database (non-deprecated location)
+  ansible.builtin.shell: |
+    set -e
+    if ldapsearch -Y EXTERNAL -H ldapi:/// -b "olcDatabase={-1}frontend,cn=config" -s base olcPasswordHash 2>/dev/null | grep -q 'olcPasswordHash: {SSHA}'; then
+      echo "already set"
+      exit 0
+    fi
+    cat > /etc/ssl/frontend-pwhash.ldif <<'LDIF'
+    dn: olcDatabase={-1}frontend,cn=config
+    changetype: modify
+    replace: olcPasswordHash
+    olcPasswordHash: {SSHA}
+    LDIF
+    ldapmodify -Y EXTERNAL -H ldapi:/// -f /etc/ssl/frontend-pwhash.ldif
+  register: pwhash_frontend
+  changed_when: "'modifying entry' in (pwhash_frontend.stdout | default(''))"
+  tags: [ldap_init, security]
+
+- name: Create organizational units
+  community.general.ldap_entry:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "ou={{ item }},{{ ldap_init_base_dn }}"
+    objectClass:
+      - organizationalUnit
+      - top
+    attributes:
+      ou: "{{ item }}"
+      description: "{{ item }} organizational unit"
+    state: present
+  loop:
+    - People
+    - Groups
+    - Services
+  tags: [ldap_init, ous]
+
+- name: Create groups (groupOfNames)
+  community.general.ldap_entry:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "cn={{ item.name }},ou=Groups,{{ ldap_init_base_dn }}"
+    objectClass:
+      - groupOfNames
+      - top
+    attributes:
+      cn: "{{ item.name }}"
+      description: "{{ item.description }}"
+      member: "uid=alice,ou=People,{{ ldap_init_base_dn }}"
+    state: present
+  loop: "{{ ldap_groups }}"
+  tags: [ldap_init, groups]
+
+- name: Create test users (inetOrgPerson)
+  community.general.ldap_entry:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "uid={{ item.uid }},ou=People,{{ ldap_init_base_dn }}"
+    objectClass:
+      - inetOrgPerson
+      - organizationalPerson
+      - person
+      - top
+    attributes:
+      uid: "{{ item.uid }}"
+      cn: "{{ item.cn }}"
+      sn: "{{ item.sn }}"
+      givenName: "{{ item.givenName }}"
+      mail: "{{ item.mail }}"
+      userPassword: "{{ vault_test_user_password }}"
+    state: present
+  loop: "{{ ldap_test_users }}"
+  tags: [ldap_init, users]
+
+- name: Create FreeRADIUS service account
+  community.general.ldap_entry:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "cn=radius,ou=Services,{{ ldap_init_base_dn }}"
+    objectClass:
+      - organizationalRole
+      - simpleSecurityObject
+      - top
+    attributes:
+      cn: radius
+      userPassword: "{{ vault_radius_service_password }}"
+      description: "FreeRADIUS service account"
+    state: present
+  tags: [ldap_init, services]
+
+- name: Ensure alice is a member of administrators group
+  community.general.ldap_attrs:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "cn=administrators,ou=Groups,{{ ldap_init_base_dn }}"
+    attributes:
+      member:
+        - "uid=alice,ou=People,{{ ldap_init_base_dn }}"
+        - "uid=bob,ou=People,{{ ldap_init_base_dn }}"
+    state: exact
+  tags: [ldap_init, groups]
+
+- name: Ensure bob is a member of students group
+  community.general.ldap_attrs:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "cn=students,ou=Groups,{{ ldap_init_base_dn }}"
+    attributes:
+      member:
+        - "uid=bob,ou=People,{{ ldap_init_base_dn }}"
+    state: exact
+  tags: [ldap_init, groups]
+
+# Basic ACL note: default Ubuntu ACLs protect userPassword (anonymous auth only).
+# A dedicated RADIUS read ACL is added for the services account.
+- name: Configure ACL allowing radius service account to read People
+  ansible.builtin.shell: |
+    set -e
+    # Check if the ACL already contains the radius DN to avoid duplicates.
+    if ldapsearch -Y EXTERNAL -H ldapi:/// -b olcDatabase={1}mdb,cn=config -s base olcAccess 2>/dev/null | grep -q "cn=radius,ou=Services"; then
+      echo "ACL already present"
+      exit 0
+    fi
+    cat > /tmp/acl.ldif <<'LDIF'
+    dn: olcDatabase={1}mdb,cn=config
+    changetype: modify
+    add: olcAccess
+    olcAccess: {0}to attrs=userPassword,shadowLastChange by self write by dn.exact="cn=radius,ou=Services,dc=example,dc=com" read by anonymous auth by * none
+    LDIF
+    ldapmodify -Y EXTERNAL -H ldapi:/// -f /tmp/acl.ldif
+  register: acl_result
+  changed_when: "'modifying entry' in (acl_result.stdout | default(''))"
+  tags: [ldap_init, acl]
+
+- name: Verify directory structure (ldapsearch)
+  ansible.builtin.command: >
+    ldapsearch -x -H ldapi:/// -b {{ ldap_init_base_dn }}
+    -D {{ ldap_init_admin_dn }} -w {{ ldap_init_admin_password }}
+    (objectClass=*) dn
+  register: dir_check
+  changed_when: false
+  failed_when: "'ou=People' not in dir_check.stdout or 'ou=Groups' not in dir_check.stdout or 'ou=Services' not in dir_check.stdout"
+  tags: [ldap_init, verify]

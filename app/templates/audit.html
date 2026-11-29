@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Audit log</h1>
+  <p>Recent actions recorded in SQLite. Newest first (max 200).</p>
+</div>
+
+<div class="toolbar">
+  <label class="search-input">
+    <svg class="icon sm" aria-hidden="true"><use href="#i-search"></use></svg>
+    <input class="input" type="search" data-filter-for="audit-table" placeholder="Search" aria-label="Search audit log">
+  </label>
+  <label class="search-input">
+    <svg class="icon sm" aria-hidden="true"><use href="#i-calendar"></use></svg>
+    <select class="select" data-date-for="audit-table" aria-label="Filter by date">
+      <option value="all">Any date</option>
+      <option value="30d">Last 30 days</option>
+      <option value="90d">Last 90 days</option>
+      <option value="365d">Last year</option>
+    </select>
+  </label>
+</div>
+
+<div class="table-wrap">
+  <table class="data-table" id="audit-table" data-table>
+    <thead>
+      <tr>
+        <th data-sort>Timestamp <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Actor <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Action <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Target <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+        <th data-sort>Details <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+      <tr data-row data-date="{{ e.timestamp }}">
+        <td class="mono small">{{ e.timestamp }}</td>
+        <td>{{ e.actor }}</td>
+        <td>
+          {% if 'CREATE' in e.action %}<span class="badge green">{{ e.action }}</span>
+          {% elif 'DELETE' in e.action %}<span class="badge red">{{ e.action }}</span>
+          {% elif 'LOGIN' in e.action %}<span class="badge blue">{{ e.action }}</span>
+          {% elif 'UPDATE' in e.action %}<span class="badge orange">{{ e.action }}</span>
+          {% else %}<span class="badge navy">{{ e.action }}</span>{% endif %}
+        </td>
+        <td>{{ e.target }}</td>
+        <td class="small">{{ e.details }}</td>
+      </tr>
+      {% else %}
+      <tr data-empty><td colspan="5">No activity recorded yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="table-footer" data-pagination-for="audit-table">
+  <div class="footer-left">
+    <label>Rows per page
+      <select class="rows-select" data-rows><option>10</option><option selected>25</option><option>50</option><option>100</option></select>
+    </label>
+    <span data-count></span>
+  </div>
+  <div class="footer-right"><div class="pagination" data-pages></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+# Test users. Passwords are managed by Ansible from Ansible Vault
+# (vault_test_user_password) and are hashed by OpenLDAP (SSHA).
+dn: uid=alice,ou=People,dc=example,dc=com
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice Example
+sn: Example
+givenName: Alice
+mail: alice@example.com
+userPassword: (managed by Ansible Vault)
+
+dn: uid=bob,ou=People,dc=example,dc=com
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob Example
+sn: Example
+givenName: Bob
+mail: bob@example.com
+userPassword: (managed by Ansible Vault)

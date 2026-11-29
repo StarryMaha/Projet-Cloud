@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Search results{% if query %} for “{{ query }}”{% endif %}</h1>
+  <p>Matches across directory users and groups.</p>
+</div>
+
+<h2 style="font-size:1.1rem;color:var(--heading);margin:0 0 12px">Users ({{ users | length }})</h2>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>uid</th><th>Name</th><th>Email</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td><a href="{{ url_for('user_detail', uid=u.uid) }}">{{ u.uid }}</a></td>
+        <td><div class="person"><span class="avatar">{{ (u.cn or u.uid)[:1] }}</span>{{ u.cn }}</div></td>
+        <td>{{ u.mail }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No matching users</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 style="font-size:1.1rem;color:var(--heading);margin:24px 0 12px">Groups ({{ groups | length }})</h2>
+<div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Group</th><th>Description</th><th>Members</th></tr></thead>
+    <tbody>
+      {% for g in groups %}
+      <tr>
+        <td><a href="{{ url_for('group_detail', cn=g.cn) }}">{{ g.cn }}</a></td>
+        <td>{{ g.description }}</td>
+        <td><span class="badge navy">{{ g.member_count }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="3">No matching groups</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

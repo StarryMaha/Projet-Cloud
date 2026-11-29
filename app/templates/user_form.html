@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>New user</h1>
+  <p>Create a new account in the directory.</p>
+</div>
+
+<div class="form-card">
+  <h2>Create a new user</h2>
+  <div class="form-note">The password will be hashed by OpenLDAP ({SSHA}). You need write permission in LDAP (e.g. bind as admin).</div>
+  <form method="post" action="{{ url_for('user_create') }}">
+    <div class="field">
+      <label for="uid">uid *</label>
+      <input id="uid" class="input" name="uid" required pattern="[a-z0-9_.-]+" placeholder="jdoe" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="cn">Full name (cn) *</label>
+      <input id="cn" class="input" name="cn" required placeholder="John Doe">
+    </div>
+    <div class="field">
+      <label for="sn">Surname (sn) *</label>
+      <input id="sn" class="input" name="sn" required placeholder="Doe">
+    </div>
+    <div class="field">
+      <label for="mail">Email</label>
+      <input id="mail" class="input" name="mail" type="email" placeholder="john@example.com">
+    </div>
+    <div class="field">
+      <label for="password">Password *</label>
+      <input id="password" class="input" name="password" type="password" required autocomplete="new-password">
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('users') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-x"></use></svg>Cancel</a>
+      <button class="btn btn-primary" type="submit"><svg class="icon sm" aria-hidden="true"><use href="#i-plus"></use></svg>Create user</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

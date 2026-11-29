@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Dashboard</h1>
+  <p>Overview of your directory, group membership and LDAP availability.</p>
+</div>
+
+<div class="stat-grid">
+  <div class="card stat-card">
+    <span class="stat-icon"><svg class="icon lg" aria-hidden="true"><use href="#i-users"></use></svg></span>
+    <div class="stat-body"><div class="stat-value">{{ user_count }}</div><div class="stat-label">Users in LDAP</div></div>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-icon"><svg class="icon lg" aria-hidden="true"><use href="#i-groups"></use></svg></span>
+    <div class="stat-body"><div class="stat-value">{{ group_count }}</div><div class="stat-label">Groups in LDAP</div></div>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-icon {{ 'green' if ldap_ok else 'red' }}"><svg class="icon lg" aria-hidden="true"><use href="#i-activity"></use></svg></span>
+    <div class="stat-body">
+      <div class="stat-value">
+        <span class="status-dot {{ 'ok' if ldap_ok else 'down' }}"></span>{{ 'OK' if ldap_ok else 'DOWN' }}
+      </div>
+      <div class="stat-label">LDAP connection</div>
+    </div>
+  </div>
+</div>
+
+<div class="info-strip"><svg class="icon sm" aria-hidden="true"><use href="#i-info"></use></svg>{{ ldap_message }}</div>
+
+<div class="chart-grid">
+  <div class="card chart-card">
+    <h2>Users per group</h2>
+    <canvas id="groupChart" height="180"></canvas>
+  </div>
+  <div class="card chart-card">
+    <h2>Accounts by creation date</h2>
+    <canvas id="dateChart" height="180"></canvas>
+  </div>
+</div>
+
+<h2 style="font-size:1.1rem;color:var(--heading);margin:0 0 12px">Recent users</h2>
+<div class="table-wrap">
+  <table class="data-table" id="recent-users-table" data-table>
+    <thead><tr><th data-sort>uid <svg class="icon sm" aria-hidden="true"><use href="#i-sort"></use></svg></th><th data-sort>Name</th><th data-sort>Email</th></tr></thead>
+    <tbody>
+      {% for u in recent_users %}
+      <tr data-row data-date="{{ u.created or '' }}">
+        <td><a href="{{ url_for('user_detail', uid=u.uid) }}">{{ u.uid }}</a></td>
+        <td><div class="person"><span class="avatar">{{ (u.cn or u.uid)[:1] }}</span>{{ u.cn }}</div></td>
+        <td>{{ u.mail }}</td>
+      </tr>
+      {% else %}
+      <tr data-empty><td colspan="3">No users found</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="table-footer" data-pagination-for="recent-users-table">
+  <div class="footer-left"><label>Rows per page <select class="rows-select" data-rows><option>5</option><option selected>10</option><option>25</option></select></label><span data-count></span></div>
+  <div class="footer-right"><div class="pagination" data-pages></div></div>
+</div>
+
+{% if is_admin %}
+<h2 style="font-size:1.1rem;color:var(--heading);margin:26px 0 12px">Recent activity</h2>
+<div class="table-wrap">
+  <table class="data-table" id="recent-activity-table" data-table>
+    <thead><tr><th data-sort>When</th><th data-sort>Actor</th><th data-sort>Action</th><th data-sort>Target</th></tr></thead>
+    <tbody>
+      {% for e in recent_activity %}
+      <tr data-row data-date="{{ e.timestamp }}">
+        <td class="mono small">{{ e.timestamp }}</td>
+        <td>{{ e.actor }}</td>
+        <td><span class="badge {{ 'green' if 'CREATE' in e.action else 'red' if 'DELETE' in e.action else 'blue' if 'LOGIN' in e.action else 'navy' }}">{{ e.action }}</span></td>
+        <td>{{ e.target }}</td>
+      </tr>
+      {% else %}
+      <tr data-empty><td colspan="4">No activity yet</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="table-footer" data-pagination-for="recent-activity-table">
+  <div class="footer-left"><label>Rows per page <select class="rows-select" data-rows><option>5</option><option selected>10</option><option>25</option></select></label><span data-count></span></div>
+  <div class="footer-right"><div class="pagination" data-pages></div></div>
+</div>
+<p style="margin-top:14px"><a href="{{ url_for('audit_log') }}">View full audit log →</a></p>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const groupLabels = {{ group_labels | tojson }};
+  const groupCounts = {{ group_counts | tojson }};
+  const dateLabels = {{ date_labels | tojson }};
+  const dateCounts = {{ date_counts | tojson }};
+  const isDark = document.getElementById('html-root').getAttribute('data-theme') === 'dark';
+  const gridColor = isDark ? '#34414F' : '#E3E8EE';
+  const tickColor = isDark ? '#9AA7B5' : '#8A939D';
+  const barColor = isDark ? '#8FB3D9' : '#2F4258';
+
+  if (typeof Chart !== 'undefined') {
+    const barOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0, color: tickColor }, grid: { color: gridColor } },
+        x: { ticks: { color: tickColor }, grid: { display: false } }
+      }
+    };
+    new Chart(document.getElementById('groupChart'), {
+      type: 'bar',
+      data: { labels: groupLabels, datasets: [{ label: 'Members', data: groupCounts, backgroundColor: barColor, borderRadius: 6, maxBarThickness: 44 }] },
+      options: barOptions
+    });
+    new Chart(document.getElementById('dateChart'), {
+      type: 'bar',
+      data: { labels: dateLabels, datasets: [{ label: 'Accounts created', data: dateCounts, backgroundColor: barColor, borderRadius: 6, maxBarThickness: 44 }] },
+      options: barOptions
+    });
+  }
+</script>
+{% endblock %}

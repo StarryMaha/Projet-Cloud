@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>New group</h1>
+  <p>Create a group and optionally add initial members.</p>
+</div>
+
+<div class="form-card">
+  <h2>Create a new group</h2>
+  <div class="form-note">Groups use <span class="mono">groupOfNames</span> and require at least one member.</div>
+  <form method="post" action="{{ url_for('group_create') }}">
+    <div class="field">
+      <label for="cn">Group name (cn) *</label>
+      <input id="cn" class="input" name="cn" required pattern="[a-z0-9_.-]+" placeholder="developers">
+    </div>
+    <div class="field">
+      <label for="description">Description</label>
+      <input id="description" class="input" name="description" placeholder="Development team">
+    </div>
+    <div class="field">
+      <label for="members">Initial members</label>
+      <select id="members" class="select" name="members" multiple size="6">
+        {% for u in users %}
+        <option value="{{ u.uid }}">{{ u.uid }} — {{ u.cn }}</option>
+        {% endfor %}
+      </select>
+      <div class="field-error" style="color:var(--muted)">Hold Ctrl/Cmd to select several. Leave empty to use the admin DN as placeholder.</div>
+    </div>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('groups') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-x"></use></svg>Cancel</a>
+      <button class="btn btn-primary" type="submit"><svg class="icon sm" aria-hidden="true"><use href="#i-plus"></use></svg>Create group</button>
+    </div>
+  </form>
+</div>
+{% endblock %}

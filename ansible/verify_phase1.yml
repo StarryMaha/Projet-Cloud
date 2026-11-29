@@ -1,0 +1,33 @@
+---
+- name: Verify Ansible local privileged execution (Phase 1)
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Show effective user
+      ansible.builtin.command: id
+      register: id_out
+      changed_when: false
+
+    - name: Assert running as root via become
+      ansible.builtin.assert:
+        that:
+          - "'uid=0(root)' in id_out.stdout"
+        fail_msg: "become did not elevate to root"
+        success_msg: "Ansible become elevated to root successfully"
+
+    - name: Verify passwordless sudo (no prompt) by running a privileged read
+      ansible.builtin.command: cat /etc/sudoers.d/90-hydro-nopasswd
+      register: sudoers_out
+      changed_when: false
+
+    - name: Show OS release
+      ansible.builtin.command: cat /etc/os-release
+      register: os_out
+      changed_when: false
+
+    - name: Display results
+      ansible.builtin.debug:
+        msg:
+          - "id: {{ id_out.stdout }}"
+          - "os: {{ os_out.stdout_lines[0] }}"

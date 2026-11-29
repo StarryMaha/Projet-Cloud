@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" id="html-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} — {{ app_title }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    // Apply saved theme before first paint to avoid FOUC (existing localStorage key).
+    (function () {
+      try {
+        var t = localStorage.getItem('ldapmgr-theme') || 'light';
+        document.getElementById('html-root').setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+    function toggleTheme() {
+      var root = document.getElementById('html-root');
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('ldapmgr-theme', next); } catch (e) {}
+      syncThemeIcon();
+    }
+    function syncThemeIcon() {
+      var dark = document.getElementById('html-root').getAttribute('data-theme') === 'dark';
+      var use = document.querySelector('#theme-toggle use');
+      if (use) use.setAttribute('href', dark ? '#i-sun' : '#i-moon');
+      var btn = document.getElementById('theme-toggle');
+      if (btn) btn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      syncThemeIcon();
+      var menu = document.getElementById('menu-toggle');
+      var nav = document.getElementById('primary-nav');
+      if (menu && nav) menu.addEventListener('click', function () { nav.classList.toggle('open'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-alert-close]'), function (b) {
+        b.addEventListener('click', function () { b.closest('.alert').remove(); });
+      });
+    });
+  </script>
+</head>
+<body>
+  {% include '_icons.html' %}
+  <header class="app-header">
+    <div class="header-main">
+      <a class="brand" href="{{ url_for('dashboard') }}">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+        LDAP Manager
+      </a>
+
+      <nav class="primary-nav" id="primary-nav" aria-label="Primary">
+        <a href="{{ url_for('dashboard') }}" class="{{ 'active' if request.endpoint == 'dashboard' else '' }}">
+          <svg class="icon sm" aria-hidden="true"><use href="#i-home"></use></svg>Dashboard</a>
+        <a href="{{ url_for('users') }}" class="{{ 'active' if request.endpoint in ['users', 'user_detail', 'user_new'] else '' }}">
+          <svg class="icon sm" aria-hidden="true"><use href="#i-users"></use></svg>Users</a>
+        <a href="{{ url_for('groups') }}" class="{{ 'active' if request.endpoint in ['groups', 'group_detail', 'group_new'] else '' }}">
+          <svg class="icon sm" aria-hidden="true"><use href="#i-groups"></use></svg>Groups</a>
+        {% if is_admin %}
+        <a href="{{ url_for('audit_log') }}" class="{{ 'active' if request.endpoint == 'audit_log' else '' }}">
+          <svg class="icon sm" aria-hidden="true"><use href="#i-clock"></use></svg>Audit log</a>
+        {% endif %}
+        <a href="{{ url_for('health_ui') }}" class="{{ 'active' if request.endpoint == 'health_ui' else '' }}">
+          <svg class="icon sm" aria-hidden="true"><use href="#i-activity"></use></svg>Health</a>
+      </nav>
+
+      <span class="header-spacer"></span>
+
+      <form class="header-search" method="get" action="{{ url_for('search') }}" role="search">
+        <svg class="icon sm" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" name="q" value="{{ request.args.get('q','') }}" placeholder="Search users / groups…" aria-label="Search users and groups">
+      </form>
+
+      <div class="header-actions">
+        <button id="menu-toggle" class="icon-button menu-toggle" type="button" aria-label="Open navigation menu">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+        </button>
+        <button id="theme-toggle" class="icon-button" type="button" onclick="toggleTheme()" aria-label="Switch theme">
+          <svg class="icon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
+        {% if display_name %}
+        <span class="logged-as">Logged as: <strong>{{ display_name }}</strong>
+          {% if is_admin %}<span class="role-badge">administrator</span>{% endif %}
+        </span>
+        {% endif %}
+        <details class="actions-menu">
+          <summary class="header-logout" style="cursor:pointer">Actions</summary>
+          <div class="card" style="position:absolute;z-index:20;min-width:190px;padding:8px;right:0">
+            <a class="btn btn-ghost btn-block" href="{{ url_for('users_export') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-download"></use></svg>Export CSV</a>
+            {% if is_admin %}
+            <a class="btn btn-ghost btn-block" href="{{ url_for('user_new') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-plus"></use></svg>+ New user</a>
+            <a class="btn btn-ghost btn-block" href="{{ url_for('group_new') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-plus"></use></svg>+ New group</a>
+            <a class="btn btn-ghost btn-block" href="{{ url_for('users_import') }}"><svg class="icon sm" aria-hidden="true"><use href="#i-upload"></use></svg>Import CSV</a>
+            {% endif %}
+          </div>
+        </details>
+        <a class="header-logout" href="{{ url_for('logout') }}">
+          <svg class="icon sm" aria-hidden="true"><use href="#i-logout"></use></svg>Logout
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alerts">
+          {% for category, message in messages %}
+            <div class="alert {{ 'success' if category in ['success', 'ok'] else 'error' }}" role="status">
+              <svg class="icon sm" aria-hidden="true"><use href="#i-{{ 'check' if category in ['success', 'ok'] else 'alert' }}"></use></svg>
+              <span>{{ message }}</span>
+              <button type="button" class="alert-close" data-alert-close aria-label="Dismiss message">
+                <svg class="icon sm" aria-hidden="true"><use href="#i-x"></use></svg>
+              </button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="page muted small" style="text-align:center;padding-top:0">
+    LDAP Manager — connected to OpenLDAP over LDAPS
+  </footer>
+  <script src="{{ url_for('static', filename='table.js') }}"></script>
+</body>
+</html>

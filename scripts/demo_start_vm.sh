@@ -12,7 +12,7 @@ sudo systemctl is-active slapd freeradius apache2 jenkins
 
 echo "=== 2/5 minikube ==="
 if ! minikube status >/dev/null 2>&1; then
-  minikube start --driver=docker
+  minikube start --driver=docker --base-image=docker.io/kicbase/stable:v0.0.51
 else
   echo "minikube already running"
 fi

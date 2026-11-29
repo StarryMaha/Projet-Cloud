@@ -161,7 +161,7 @@ Minikube is downloading Kubernetes for the first time. It can take 5–10 minute
 
 ```bash
 minikube delete --purge
-minikube start --driver=docker
+minikube start --driver=docker --base-image=docker.io/kicbase/stable:v0.0.51
 ```
 
 then run the one-command startup script again.

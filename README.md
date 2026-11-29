@@ -1,115 +1,135 @@
-# Centralized Identity & Access Management Platform
+# Centralized User Management
 
-A centralized identity management and authentication infrastructure integrating **OpenLDAP, FreeRADIUS, Ansible, Docker, Jenkins, and Kubernetes**.
+A complete identity and authentication stack, built and verified end to end:
 
-Built with free and open-source technologies on **WSL2 Ubuntu 24.04**.
+- **OpenLDAP** — central user/group directory
+- **FreeRADIUS** — network authentication against LDAP
+- **phpLDAPadmin** — browser-based LDAP editor
+- **Flask web app** — read/write user and group management
+- **Ansible + Ansible Vault** — repeatable configuration and encrypted secrets
+- **Docker / Docker Hub** — packaged and published application image
+- **Jenkins** — CI pipeline with build, smoke test, and optional publish
+- **minikube / Kubernetes** — local production-style deployment
 
-## Architecture
-
-OpenLDAP acts as the single source of truth for users and groups, with all services integrating with the centralized directory.
-
-```
-flowchart TD
-    LDAP["OpenLDAP<br/>Centralized Identity"]
-    LDAP --> RADIUS["FreeRADIUS<br/>Network Authentication"]
-    LDAP --> GUI["phpLDAPadmin<br/>LDAP Administration"]
-    LDAP --> APP["Flask LDAP Manager<br/>Web Administration"]
-
-    ANSIBLE["Ansible<br/>Infrastructure Automation"] --> LDAP
-    JENKINS["Jenkins CI/CD"] --> DOCKER["Docker Image"]
-    DOCKER --> HUB["Docker Hub"]
-    HUB --> K8S["Minikube / Kubernetes"]
-```
-
-## Technology Stack
-
-| Component              | Technologies                         |
-| ---------------------- | ------------------------------------ |
-| Identity Management    | OpenLDAP 2.6.10                      |
-| Network Authentication | FreeRADIUS 3.2.5                     |
-| LDAP Administration    | phpLDAPadmin                         |
-| Web Application        | Flask, Python, HTML, CSS, JavaScript |
-| Automation             | Ansible, Ansible Vault               |
-| Security               | LDAPS, StartTLS, Private CA, UFW     |
-| Containerization       | Docker                               |
-| CI/CD                  | Jenkins LTS                          |
-| Registry               | Docker Hub                           |
-| Orchestration          | Kubernetes, Minikube                 |
-| Database               | SQLite                               |
-
-## Key Features
-
-- Centralized user and group management.
-- LDAP-based network authentication through FreeRADIUS.
-- Web-based LDAP administration with Flask.
-- User/group management, CSV import/export, audit logging and dashboard.
-- Automated infrastructure deployment and recovery using Ansible.
-- Secure configuration and secrets management.
-- Non-root Docker container with health checks.
-- Jenkins pipeline for automated testing and image building.
-- Optional Docker Hub publishing.
-- Kubernetes deployment with Secrets, ConfigMaps and health probes.
-
-## Security & Design
-
-- LDAP remains the single source of truth.
-- Existing LDAP ACLs are preserved.
-- The web application authenticates users using their own LDAP credentials.
-- PAP authentication is performed over LDAPS.
-- Secrets are managed through Ansible Vault and Jenkins Credentials.
-- Docker containers run as a non-root user.
-
-## CI/CD Pipeline
-
-Jenkins automates the following stages:
-
-```
-Prepare
-   ↓
-Python Compile Check
-   ↓
-Docker Build
-   ↓
-Container Smoke Test
-   ↓
-Cleanup
-   ↓
-Optional Docker Hub Push
-```
-
-Published image: [hydroxide2/ldap-manager](https://hub.docker.com/r/hydroxide2/ldap-manager)
-
-## Kubernetes Deployment
-
-The application is deployed locally using Minikube with:
-
-- Kubernetes Deployment and NodePort Service.
-- Kubernetes Secret and ConfigMap.
-- Readiness and liveness probes.
-- LDAP connectivity through host alias configuration.
-
-Access the application:
-
-```
-minikube service ldap-manager --url
-```
-
-## Environment
-
-- Ubuntu 24.04 on WSL2
-- Docker and Jenkins
-- Minikube and kubectl
-- Ansible
-
-## Author
-
-**Maha Marwani**
-
-IT Student | Networks & Systems
-
-Interests: Cloud Computing, Infrastructure & Cybersecurity.
+**Status:** all 17 phases verified. Final verification: **8/8 suites passed**.
 
 ---
 
-*An end-to-end project exploring centralized identity management, network authentication, infrastructure automation, CI/CD, containerization, and Kubernetes.*
+## How to run it
 
+These instructions are generic: they work on a physical Ubuntu host, an Ubuntu
+VirtualBox VM, or any Linux machine with systemd. No WSL-specific paths are used.
+
+### 1. Prerequisites
+
+- Ubuntu 24.04 (or similar Linux with `systemd`)
+- `git`, `python3`, `pip`, `docker`, `ansible`
+- A Vault password file (obtain it from the project owner — it is never committed)
+
+### 2. Clone the project
+
+```bash
+git clone https://github.com/StarryMaha/Projet-Cloud.git
+cd Projet-Cloud/centralized-user-management
+```
+
+### 3. Provide the secrets
+
+Put the Vault password file at `ansible/.vault_pass.txt` and restrict it:
+
+```bash
+chmod 600 ansible/.vault_pass.txt
+cd ansible
+ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.txt
+```
+
+All passwords live only in Vault, Jenkins, or Kubernetes Secrets — never in
+plain files, docs, or slides.
+
+### 4. Configure the target host
+
+Edit `ansible/inventory/hosts.yml` for your host/user, then install everything:
+
+```bash
+cd ansible
+ansible-playbook site.yml \
+  --extra-vars 'common_is_wsl=false common_sudo_user=<your-user> common_sudo_file=/etc/sudoers.d/90-<your-user>-nopasswd'
+```
+
+This installs and verifies LDAP, RADIUS, TLS, phpLDAPadmin, UFW, and the web app.
+
+### 5. Run the web application
+
+**Option A — Docker:**
+
+```bash
+cd app
+docker build -t ldap-manager .
+docker run --rm --network host ldap-manager
+```
+
+**Option B — minikube / Kubernetes:**
+
+```bash
+minikube start --driver=docker
+bash k8s/deploy.sh
+kubectl port-forward --address 0.0.0.0 service/ldap-manager 30080:80
+```
+
+### 6. Open the services
+
+| Service | Default URL |
+|---|---|
+| Web app | `http://<host>:30080/login` |
+| Health check | `http://<host>:30080/health` |
+| Jenkins | `http://<host>:8080` |
+| phpLDAPadmin | `https://<host>/` |
+
+If you connect over SSH, forward ports locally, e.g.:
+
+```bash
+ssh -L 30080:127.0.0.1:30080 -L 8080:127.0.0.1:8080 -L 8443:127.0.0.1:443 <user>@<host>
+```
+
+Then use `http://127.0.0.1:30080/login` and `https://127.0.0.1:8443/`.
+
+### 7. Verify
+
+```bash
+bash tests/demo_preflight.sh
+bash tests/final_verification.sh --fast   # 7/7 suites
+bash tests/final_verification.sh          # 8/8 suites
+```
+
+---
+
+## Documentation
+
+| File | Purpose |
+|---|---|
+| `docs/ARCHITECTURE.md` | Architecture and data flow |
+| `docs/UBUNTU_VM_RUNBOOK.md` | Copy/paste walkthrough for an Ubuntu VM |
+| `docs/TOOLS_EXPLAINED.md` | Plain-English explanation of every tool |
+| `docs/PRESENTATION_SCRIPT.md` | Slide-by-slide demo script |
+| `docs/LIVE_DEMO_GUIDE.md` | Live demo runbook with talking points |
+| `docs/DEPLOYMENT.md` | Deployment details |
+| `docs/IMPLEMENTATION_LOG.md` | Phase-by-phase implementation log |
+| `docs/PHASE15_DOCKERHUB.md` | Docker Hub publishing |
+| `docs/PROJECT_STATUS.md` | Project status |
+| `docs/UNDERSTANDING_THE_PROJECT.md` | Beginner-friendly overview |
+| `docs/FINAL_REPORT.md` | Final report, decisions, limitations, results |
+
+---
+
+## Security notes
+
+- LDAP ACLs and directory structure were left standard; permission decisions stay in LDAP.
+- The app re-binds to LDAP as the logged-in user on every request.
+- Secrets live in Ansible Vault, Jenkins credentials, and Kubernetes Secrets only.
+- TLS uses a locally generated CA shared by LDAP, FreeRADIUS, the app, and Kubernetes.
+
+## Known limitations
+
+- Self-signed certificates show a browser warning on first visit.
+- RADIUS uses PAP over LDAPS because LDAP stores one-way password hashes.
+- Docker Hub publishing is opt-in via the Jenkins `PUSH_TO_DOCKERHUB` parameter.

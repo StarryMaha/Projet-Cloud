@@ -31,6 +31,12 @@ bash ~/centralized-user-management/scripts/demo_start_vm.sh
 | Jenkins | `http://127.0.0.1:8080` |
 | phpLDAPadmin | `https://127.0.0.1:8443/` (needs the small tunnel in Step 4b) |
 
+Even easier: after Step 3 prints READY, open a **new Windows PowerShell window** and paste this one line. It opens all the tabs plus the phpLDAPadmin tunnel for you:
+
+```powershell
+powershell -File 'C:\Users\admin\Desktop\Projet Cloud\centralized-user-management\scripts\open_demo_windows.ps1'
+```
+
 That is it. The rest of this page is only for problems or if you want to know what happened.
 
 ---

@@ -12,11 +12,11 @@ pass() { echo "  [PASS] $1"; PASS=$((PASS+1)); }
 fail() { echo "  [FAIL] $1"; FAIL=$((FAIL+1)); }
 section() { echo; echo "============================================================"; echo " $1"; echo "============================================================"; }
 
-section "1. JENKINS CONTAINER"
-if docker ps --format '{{.Names}}' | grep -qx jenkins; then
-  pass "Jenkins container is running"
+section "1. JENKINS SERVICE"
+if systemctl is-active jenkins >/dev/null 2>&1 || docker ps --format '{{.Names}}' | grep -qx jenkins; then
+  pass "Jenkins is running"
 else
-  fail "Jenkins container not running"
+  fail "Jenkins is not running"
 fi
 CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login)"
 [ "$CODE" = "200" ] && pass "Jenkins UI reachable on port 8080" || fail "Jenkins UI → $CODE"

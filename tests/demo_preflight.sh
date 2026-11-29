@@ -18,10 +18,10 @@ for svc in slapd freeradius apache2; do
 done
 
 section "Jenkins"
-if docker ps --format '{{.Names}}' | grep -qx jenkins; then
-  pass "Jenkins container is running"
+if systemctl is-active jenkins >/dev/null 2>&1 || docker ps --format '{{.Names}}' | grep -qx jenkins; then
+  pass "Jenkins is running"
 else
-  fail "Jenkins container not running"
+  fail "Jenkins is not running"
 fi
 CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login)"
 [ "$CODE" = "200" ] && pass "Jenkins UI reachable" || fail "Jenkins UI HTTP $CODE"

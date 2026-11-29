@@ -11,7 +11,6 @@ A complete identity and authentication stack, built and verified end to end:
 - **Jenkins** — CI pipeline with build, smoke test, and optional publish
 - **minikube / Kubernetes** — local production-style deployment
 
-**Status:** all 17 phases verified. Final verification: **8/8 suites passed**.
 
 ---
 
@@ -128,8 +127,5 @@ bash tests/final_verification.sh          # 8/8 suites
 - Secrets live in Ansible Vault, Jenkins credentials, and Kubernetes Secrets only.
 - TLS uses a locally generated CA shared by LDAP, FreeRADIUS, the app, and Kubernetes.
 
-## Known limitations
-
-- Self-signed certificates show a browser warning on first visit.
-- RADIUS uses PAP over LDAPS because LDAP stores one-way password hashes.
-- Docker Hub publishing is opt-in via the Jenkins `PUSH_TO_DOCKERHUB` parameter.
+Made with Love 
+Maha <3 <3

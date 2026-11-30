@@ -72,7 +72,6 @@
       sn: "{{ item.sn }}"
       givenName: "{{ item.givenName }}"
       mail: "{{ item.mail }}"
-      userPassword: "{{ vault_test_user_password }}"
     state: present
   loop: "{{ ldap_test_users }}"
   tags: [ldap_init, users]
@@ -89,9 +88,29 @@
       - top
     attributes:
       cn: radius
-      userPassword: "{{ vault_radius_service_password }}"
       description: "FreeRADIUS service account"
     state: present
+  tags: [ldap_init, services]
+
+- name: Set test user passwords via ldappasswd (hashed by olcPasswordHash)
+  community.general.ldap_passwd:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "uid={{ item.uid }},ou=People,{{ ldap_init_base_dn }}"
+    passwd: "{{ vault_test_user_password }}"
+  loop: "{{ ldap_test_users }}"
+  no_log: true
+  tags: [ldap_init, users]
+
+- name: Set FreeRADIUS service account password via ldappasswd (hashed)
+  community.general.ldap_passwd:
+    server_uri: "ldapi:///"
+    bind_dn: "{{ ldap_init_admin_dn }}"
+    bind_pw: "{{ ldap_init_admin_password }}"
+    dn: "cn=radius,ou=Services,{{ ldap_init_base_dn }}"
+    passwd: "{{ vault_radius_service_password }}"
+  no_log: true
   tags: [ldap_init, services]
 
 - name: Ensure alice is a member of administrators group

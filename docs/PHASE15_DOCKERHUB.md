@@ -4,7 +4,7 @@ Phase 15 adds an **optional** Docker Hub push stage to the Jenkins pipeline. Pub
 
 ## What is already configured
 
-- `ci/pipeline.groovy` contains a `Docker Hub publish` stage.
+- The inline Jenkins pipeline contains a `Docker Hub publish` stage.
 - When `PUSH_TO_DOCKERHUB=true`, the stage uses Jenkins credentials with ID `dockerhub-credentials` (username + access token), logs in, tags the image as:
   - `<username>/ldap-manager:<BUILD_NUMBER>`
   - `<username>/ldap-manager:latest`

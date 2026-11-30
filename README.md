@@ -1,131 +1,151 @@
-# Centralized User Management
+# Centralized User Management Infrastructure
 
-A complete identity and authentication stack, built and verified end to end:
+A complete, automated identity and authentication stack originally built and verified on **WSL2 Ubuntu 24.04 LTS**, now running in an **Ubuntu VirtualBox VM named `cloud`**, extended with a web management app, Docker packaging, Jenkins CI, Docker Hub publishing, and a local minikube deployment.
 
-- **OpenLDAP** — central user/group directory
-- **FreeRADIUS** — network authentication against LDAP
-- **phpLDAPadmin** — browser-based LDAP editor
-- **Flask web app** — read/write user and group management
-- **Ansible + Ansible Vault** — repeatable configuration and encrypted secrets
-- **Docker / Docker Hub** — packaged and published application image
-- **Jenkins** — CI pipeline with build, smoke test, and optional publish
-- **minikube / Kubernetes** — local production-style deployment
+- **OpenLDAP** — central directory (`dc=example,dc=com`)
+- **FreeRADIUS 3.2.5** — AAA, authenticating against LDAP over LDAPS
+- **phpLDAPadmin** — graphical LDAP administration over HTTPS
+- **Ansible** — one-command, idempotent deployment with Vault-managed secrets
+- **TLS** — private CA issuing certs for LDAP and web
+- **UFW** — host firewall with private-network-only rules
+- **LDAP Manager Flask app** — read/write user and group management with per-user LDAP rebind
+- **Docker / Jenkins / Docker Hub / minikube** — build, test, publish, and run pipeline
 
+**Status:** All **17 phases VERIFIED**. Final verification: **8/8 suites PASSED**. Running in the Ubuntu VM `cloud`.
 
 ---
 
-## How to run it
+## ▶ Tomorrow's demo — start here (Ubuntu VM)
 
-These instructions are generic: they work on a physical Ubuntu host, an Ubuntu
-VirtualBox VM, or any Linux machine with systemd. No WSL-specific paths are used.
+The project no longer runs in WSL. It runs in the VirtualBox VM **`cloud`**.
 
-### 1. Prerequisites
+1. Start the VM in VirtualBox (double-click **cloud**, wait for the Ubuntu screen).
+2. On **Windows**, open PowerShell and paste:
 
-- Ubuntu 24.04 (or similar Linux with `systemd`)
-- `git`, `python3`, `pip`, `docker`, `ansible`
-- A Vault password file (obtain it from the project owner — it is never committed)
+   ```powershell
+   ssh -i 'C:\Users\admin\.ssh\opencode_vm_ed25519' -p 2222 ubuntucloud@127.0.0.1
+   ```
 
-### 2. Clone the project
+3. Inside the VM, paste **one** command:
+
+   ```bash
+   bash ~/centralized-user-management/scripts/demo_start_vm.sh
+   ```
+
+4. Wait for `READY`, then on Windows open:
+
+   - Web app: `http://127.0.0.1:30080/login`
+   - Health: `http://127.0.0.1:30080/health`
+   - Jenkins: `http://127.0.0.1:8080`
+   - phpLDAPadmin: `https://127.0.0.1:8443/` (after the SSH tunnel in the runbook)
+
+No passwords to remember: read them from Ansible Vault when needed (see the runbook).
+
+**Full copy-paste runbook:** `docs/UBUNTU_VM_RUNBOOK.md`
+**What every tool does:** `docs/TOOLS_EXPLAINED.md`
+**Exact words to say:** `docs/PRESENTATION_SCRIPT.md`
+
+---
+
+## Quick start (legacy WSL reference)
 
 ```bash
-git clone https://github.com/StarryMaha/Projet-Cloud.git
-cd Projet-Cloud/centralized-user-management
+cd "/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management/ansible"
+
+# Deploy / re-deploy the base infrastructure (idempotent)
+ansible-playbook site.yml
+
+# Run every automated verification suite
+bash "../tests/final_verification.sh"          # full, includes service-restart test
+bash "../tests/final_verification.sh" --fast   # skips deployment_test.sh
+
+# Clean temporary containers and old CI images
+bash "../scripts/cleanup.sh"
 ```
 
-### 3. Provide the secrets
+## Access points
 
-Put the Vault password file at `ansible/.vault_pass.txt` and restrict it:
+| What | URL | Notes |
+|---|---|---|
+| phpLDAPadmin | `https://localhost/` | Accept self-signed cert warning; login DN `cn=admin,dc=example,dc=com` |
+| Jenkins | `http://127.0.0.1:8080` | User `admin`; password from Vault key `vault_jenkins_admin_password` |
+| LDAP Manager (local Python) | `http://127.0.0.1:5000/login` | uid-only login, e.g. `admin` or `alice` |
+| LDAP Manager (Docker) | `http://127.0.0.1:5001/login` | `ldap-manager:phase13` image |
+| LDAP Manager (minikube) | run `minikube service ldap-manager --url` then open the printed URL | Windows cannot reach the minikube VM IP directly |
+| Docker Hub | `https://hub.docker.com/u/hydroxide2` | `ldap-manager:latest` and `:10` published |
+
+Vault secrets:
 
 ```bash
-chmod 600 ansible/.vault_pass.txt
-cd ansible
+cd "/mnt/c/Users/admin/Desktop/Projet Cloud/centralized-user-management/ansible"
 ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.txt
-```
-
-All passwords live only in Vault, Jenkins, or Kubernetes Secrets — never in
-plain files, docs, or slides.
-
-### 4. Configure the target host
-
-Edit `ansible/inventory/hosts.yml` for your host/user, then install everything:
-
-```bash
-cd ansible
-ansible-playbook site.yml \
-  --extra-vars 'common_is_wsl=false common_sudo_user=<your-user> common_sudo_file=/etc/sudoers.d/90-<your-user>-nopasswd'
-```
-
-This installs and verifies LDAP, RADIUS, TLS, phpLDAPadmin, UFW, and the web app.
-
-### 5. Run the web application
-
-**Option A — Docker:**
-
-```bash
-cd app
-docker build -t ldap-manager .
-docker run --rm --network host ldap-manager
-```
-
-**Option B — minikube / Kubernetes:**
-
-```bash
-minikube start --driver=docker
-bash k8s/deploy.sh
-kubectl port-forward --address 0.0.0.0 service/ldap-manager 30080:80
-```
-
-### 6. Open the services
-
-| Service | Default URL |
-|---|---|
-| Web app | `http://<host>:30080/login` |
-| Health check | `http://<host>:30080/health` |
-| Jenkins | `http://<host>:8080` |
-| phpLDAPadmin | `https://<host>/` |
-
-If you connect over SSH, forward ports locally, e.g.:
-
-```bash
-ssh -L 30080:127.0.0.1:30080 -L 8080:127.0.0.1:8080 -L 8443:127.0.0.1:443 <user>@<host>
-```
-
-Then use `http://127.0.0.1:30080/login` and `https://127.0.0.1:8443/`.
-
-### 7. Verify
-
-```bash
-bash tests/demo_preflight.sh
-bash tests/final_verification.sh --fast   # 7/7 suites
-bash tests/final_verification.sh          # 8/8 suites
 ```
 
 ---
 
 ## Documentation
 
-| File | Purpose |
+| Document | Purpose |
 |---|---|
-| `docs/ARCHITECTURE.md` | Architecture and data flow |
-| `docs/UBUNTU_VM_RUNBOOK.md` | Copy/paste walkthrough for an Ubuntu VM |
+| `docs/UNDERSTANDING_THE_PROJECT.md` | Plain-language guide — what the project is and how it executes |
+| `docs/ARCHITECTURE.md` | Component diagrams, data flows, trust model, DevOps extension |
+| `docs/DEPLOYMENT.md` | One-command deploy, Vault management, WSL→cloud migration |
+| `docs/PROJECT_STATUS.md` | Phase-by-phase verification tracker (0–17) |
+| `docs/IMPLEMENTATION_LOG.md` | Detailed implementation and verification journal |
+| `docs/PHASE15_DOCKERHUB.md` | Docker Hub token and Jenkins credential setup |
+| `docs/LIVE_DEMO_GUIDE.md` | Original WSL-flavoured live demo runbook (reference) |
+| `docs/UBUNTU_VM_RUNBOOK.md` | **Start here tomorrow** — copy/paste runbook for the Ubuntu VM |
 | `docs/TOOLS_EXPLAINED.md` | Plain-English explanation of every tool |
-| `docs/PRESENTATION_SCRIPT.md` | Slide-by-slide demo script |
-| `docs/LIVE_DEMO_GUIDE.md` | Live demo runbook with talking points |
-| `docs/DEPLOYMENT.md` | Deployment details |
-| `docs/IMPLEMENTATION_LOG.md` | Phase-by-phase implementation log |
-| `docs/PHASE15_DOCKERHUB.md` | Docker Hub publishing |
-| `docs/PROJECT_STATUS.md` | Project status |
-| `docs/UNDERSTANDING_THE_PROJECT.md` | Beginner-friendly overview |
-| `docs/FINAL_REPORT.md` | Final report, decisions, limitations, results |
+| `docs/PRESENTATION_SCRIPT.md` | Slide-by-slide script with exact words to say |
+| `docs/FINAL_REPORT.md` | Final summary, decisions, limitations, results |
 
----
+## Tests
 
-## Security notes
+| Test | Scope | Result |
+|---|---|---|
+| `tests/smoke_test_all.sh` | Fast regression across all base services | 17/17 |
+| `tests/deployment_test.sh` | Service-stop → one-command recovery → idempotency | 15/15 |
+| `tests/e2e_test.sh` | Temporary LDAP user → RADIUS → web → TLS → cleanup | 15/15 |
+| `tests/test_app_local.sh` | Flask app, auth, admin gate, UI routes, health | 76/76 |
+| `tests/test_phase13_docker.sh` | Docker build/run/health | 13/13 |
+| `tests/test_phase14_jenkins.sh` | Jenkins container, job, successful build | 12/12 |
+| `tests/test_phase15_dockerhub.sh` | Publish stage, credential ID, push/skip behaviour | 12/12 |
+| `tests/test_phase16_minikube.sh` | Cluster objects, probes, LDAP reachability, endpoints | 23/23 |
+| `tests/final_verification.sh` | Runs all of the above | 8/8 suites |
+| `tests/manual_*.md` | Manual checklists for each phase (user-executed) | — |
 
-- LDAP ACLs and directory structure were left standard; permission decisions stay in LDAP.
-- The app re-binds to LDAP as the logged-in user on every request.
-- Secrets live in Ansible Vault, Jenkins credentials, and Kubernetes Secrets only.
-- TLS uses a locally generated CA shared by LDAP, FreeRADIUS, the app, and Kubernetes.
+## Directory layout
 
-Made with Love 
-Maha <3 <3
+```
+centralized-user-management/
+├── ansible/                 # Playbook, inventory, Vault, roles
+├── app/                     # Flask LDAP Manager + Dockerfile
+├── ci/                      # Docker check Dockerfile (Jenkins pipeline is inline in the UI)
+├── k8s/                     # minikube Deployment, Service, deploy.sh
+├── scripts/                 # Helper scripts (cleanup.sh)
+├── tests/                   # Automated suites + manual checklists
+├── docs/                    # Documentation and logs
+├── .gitignore
+└── README.md
+```
+
+## Key design decisions
+
+- **PAP over LDAPS** for FreeRADIUS — OpenLDAP stores `{SSHA}`; CHAP/MSCHAPv2 are incompatible.
+- **No LDAP ACL changes** — the web app rebinds to LDAP as the logged-in uid on every request; LDAP ACLs remain the authorization layer.
+- **Admin gate** — `APP_ADMIN_DNS` (default `cn=admin,dc=example,dc=com`); regular users get 403 and no admin links.
+- **Secrets only in Ansible Vault / Jenkins credentials** — no plaintext passwords or tokens in source.
+- **Jenkins pipeline is sandboxed** and stored inline in the Jenkins job configuration.
+- **Docker Hub publishing is opt-in** via the `PUSH_TO_DOCKERHUB` boolean parameter.
+- **minikube uses a host alias** `ldap.example.com → 192.168.49.1` so the pod reaches the existing LDAP server without changing LDAP config.
+
+## WSL2 caveats
+
+- Use `https://localhost/` from Windows for phpLDAPadmin; self-signed CA warning is expected.
+- Jenkins uses bridge networking with `-p 8080:8080` because host networking was unreachable from the Windows browser.
+- minikube's VM IP is not reachable from Windows; use `minikube service ldap-manager --url` to get a local tunnel URL.
+- Docker builds use `--network=host` because the default bridge has no working DNS resolver for PyPI.
+- AppArmor is inactive; UFW is defense-in-depth only.
+- On a real cloud VM, enforce matching security groups and consider EAP-TTLS/PAP.
+
+See `docs/FINAL_REPORT.md` for the complete summary.

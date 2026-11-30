@@ -40,7 +40,7 @@ No LDAP ACL or directory-structure changes were made for the web app. The app bi
 3. **Dedicated LDAP service account** — `cn=radius` with Vault-managed password for FreeRADIUS only.
 4. **Web app authorization** — uid-only login (stripped/lowercased); admin identity from `APP_ADMIN_DNS`; regular users receive 403 on admin routes and see no admin links.
 5. **Secrets hygiene** — application `SECRET_KEY`, Jenkins admin password, and Docker Hub token are stored in Ansible Vault or Jenkins credentials, never in source.
-6. **Jenkins CI** — sandboxed scripted pipeline loads `ci/pipeline.groovy`; Docker build uses `--network=host` because the WSL bridge has no PyPI DNS.
+6. **Jenkins CI** — sandboxed scripted pipeline is stored inline in the Jenkins job; Docker build uses `--network=host` because the WSL bridge has no PyPI DNS.
 7. **Docker Hub publishing** — opt-in via `PUSH_TO_DOCKERHUB` boolean parameter and Jenkins credential `dockerhub-credentials`.
 8. **minikube LDAP access** — pod `hostAliases` maps `ldap.example.com` to `192.168.49.1`; LDAP CA mounted from ConfigMap; no LDAP reconfiguration.
 9. **Idempotency** — all base changes remain Ansible-driven; full playbook consistently reports `changed=0`.

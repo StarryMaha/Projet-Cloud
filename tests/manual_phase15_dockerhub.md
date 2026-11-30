@@ -9,7 +9,7 @@ The checks below were completed at the user's request using Jenkins APIs and the
 - [x] Jenkins is reachable at `http://127.0.0.1:8080` and sign-in works with the `admin` user from Vault.
 - [x] Job `ldap-manager-ci` has the boolean parameter `PUSH_TO_DOCKERHUB`, default `false`.
 - [x] Build with `PUSH_TO_DOCKERHUB=false` ran the `Docker Hub publish` stage, logged `Docker Hub push skipped`, and finished `SUCCESS`.
-- [x] `ci/pipeline.groovy` contains the publish stage with credential ID `dockerhub-credentials`.
+- [x] The inline Jenkins pipeline contains the publish stage with credential ID `dockerhub-credentials`.
 - [x] Documentation exists at `docs/PHASE15_DOCKERHUB.md`.
 
 **Part A result: PASS**

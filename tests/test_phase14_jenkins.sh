@@ -24,7 +24,8 @@ CODE="$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$PW" http://127.0.0.1:8
 [ "$CODE" = "200" ] && pass "Jenkins API authentication works" || fail "Jenkins API auth → $CODE"
 
 section "2. PIPELINE JOB"
-[ -f "$BASE/ci/pipeline.groovy" ] && pass "Pipeline definition exists in project" || fail "ci/pipeline.groovy missing"
+PIPELINE_XML="$(curl -s -u "admin:$PW" http://127.0.0.1:8080/job/ldap-manager-ci/config.xml)"
+echo "$PIPELINE_XML" | grep -q 'CpsFlowDefinition' && pass "Inline pipeline script configured in Jenkins" || fail "Inline pipeline script missing"
 JOB="$(curl -s -u "admin:$PW" http://127.0.0.1:8080/job/ldap-manager-ci/api/json)"
 echo "$JOB" | grep -q '"name":"ldap-manager-ci"' && pass "Job ldap-manager-ci exists" || fail "Job missing"
 

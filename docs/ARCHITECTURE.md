@@ -100,7 +100,7 @@ Developer / UI user
        │              → OpenLDAP ACLs authorize reads/writes
        │
        └── Jenkins (Docker, port 8080 → Windows)
-               │  loads ci/pipeline.groovy
+               │  inline pipeline script (Jenkins UI)
                ├── python -m py_compile
                ├── docker build --network=host → ldap-manager:ci-$BUILD_NUMBER
                ├── run container + /health smoke test (LDAP via --add-host)

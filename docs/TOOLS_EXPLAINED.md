@@ -19,7 +19,7 @@ No jargon first. Read the bold line, skip the rest if you want.
 - Ubuntu 24.04 = the operating system inside it (like Windows, but Linux).
 - We use a VM because the project needs a real server with `systemd`, firewalls, and services. WSL was only used while building it.
 
-Nothing is lost if you close the VM window. Save = power off, then start again later.
+Nothing is lost if you close the VM window. Save = power off, then start again tomorrow.
 
 ---
 
@@ -30,7 +30,7 @@ Nothing is lost if you close the VM window. Save = power off, then start again l
 Command you paste on Windows:
 
 ```powershell
-ssh -i '~/.ssh/id_ed25519' -p 2222 <user>@<vm-ip>
+ssh -i 'C:\Users\admin\.ssh\opencode_vm_ed25519' -p 2222 ubuntucloud@127.0.0.1
 ```
 
 Plain English:
@@ -38,9 +38,9 @@ Plain English:
 - `ssh` = “remote control into a machine”.
 - `-i ...ed25519` = “use this key file instead of a password”.
 - `-p 2222` = “ knock on Windows port 2222, which VirtualBox forwards to the VM’s port 22”.
-- `<user>@<vm-ip>` = “log in as user `ubuntucloud` on the machine reached at 127.0.0.1 (this PC, then forwarded)”.
+- `ubuntucloud@127.0.0.1` = “log in as user `ubuntucloud` on the machine reached at 127.0.0.1 (this PC, then forwarded)”.
 
-When it works you see `<user>@<host>:~$`. The `$` means “the computer is waiting for a command”.
+When it works you see `ubuntucloud@cloud:~$`. The `$` means “the computer is waiting for a command”.
 
 ---
 
@@ -183,7 +183,7 @@ The app image is also published as `hydroxide2/ldap-manager:latest`.
 
 - URL: `http://127.0.0.1:8080`; user `admin`; password from Vault.
 - Job: `ldap-manager-ci`.
-- The job reads `ci/pipeline.groovy` from `/workspace/ci/pipeline.groovy`.
+- The pipeline script is typed directly in the Jenkins job configuration (inline script).
 - Stages: Prepare → Static checks → Build image → Container smoke test → Docker Hub publish (skipped by default) → Cleanup.
 - Green `Finished: SUCCESS` means all stages passed.
 
@@ -241,11 +241,11 @@ If any line says FAIL, fix it before presenting, not during.
 
 ---
 
-## The 10 commands you will actually type later
+## The 10 commands you will actually type tomorrow
 
 ```powershell
 # On Windows, in PowerShell:
-ssh -i '~/.ssh/id_ed25519' -p 2222 <user>@<vm-ip>
+ssh -i 'C:\Users\admin\.ssh\opencode_vm_ed25519' -p 2222 ubuntucloud@127.0.0.1
 ```
 
 ```bash
@@ -256,4 +256,3 @@ ansible-vault view group_vars/all/vault.yml --vault-password-file .vault_pass.tx
 ```
 
 Everything else is clicking in a browser.
-

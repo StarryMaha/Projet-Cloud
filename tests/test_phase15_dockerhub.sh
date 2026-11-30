@@ -13,12 +13,16 @@ fail() { echo "  [FAIL] $1"; FAIL=$((FAIL+1)); }
 section() { echo; echo "============================================================"; echo " $1"; echo "============================================================"; }
 
 section "1. PIPELINE CONFIGURATION"
-PIPE="$BASE/ci/pipeline.groovy"
-[ -f "$PIPE" ] && pass "ci/pipeline.groovy exists" || fail "pipeline file missing"
-grep -q "Docker Hub publish" "$PIPE" && pass "Publish stage present" || fail "Publish stage missing"
-grep -q "credentialsId: 'dockerhub-credentials'" "$PIPE" && pass "Uses Jenkins credential ID dockerhub-credentials" || fail "Credential ID missing"
-grep -q 'PUSH_TO_DOCKERHUB' "$PIPE" && pass "Publishing is opt-in via parameter" || fail "Parameter gate missing"
-grep -q 'docker push' "$PIPE" && pass "Push commands present" || fail "Push commands missing"
+PIPELINE_XML="$(curl -s -u "admin:$PW" http://127.0.0.1:8080/job/ldap-manager-ci/config.xml)"
+echo "$PIPELINE_XML" | grep -q 'CpsFlowDefinition' && pass "Inline pipeline script configured in Jenkins" || fail "Inline script missing"
+echo "$PIPELINE_XML" | grep -q 'Docker Hub publish' && pass "Publish stage present" || fail "Publish stage missing"
+if echo "$PIPELINE_XML" | grep -q "credentialsId: 'dockerhub-credentials'" || echo "$PIPELINE_XML" | grep -q 'credentialsId: &apos;dockerhub-credentials&apos;'; then
+  pass "Uses Jenkins credential ID dockerhub-credentials"
+else
+  fail "Credential ID missing"
+fi
+echo "$PIPELINE_XML" | grep -q 'PUSH_TO_DOCKERHUB' && pass "Publishing is opt-in via parameter" || fail "Parameter gate missing"
+echo "$PIPELINE_XML" | grep -q 'docker push' && pass "Push commands present" || fail "Push commands missing"
 
 section "2. JENKINS JOB PARAMETER"
 CONFIG="$(curl -s -u "admin:$PW" http://127.0.0.1:8080/job/ldap-manager-ci/api/json)"

@@ -32,7 +32,7 @@
 1. No cloud VM or cloud credentials → realistic target is the existing WSL2 Ubuntu instance. The same Ansible playbooks can later target a real cloud VM by changing only the inventory.
 2. `sudo` requires a password (not passwordless) → unattended Ansible runs need either a one-time passwordless-sudo setup or a vaulted become password.
 3. WSL2 IP is NAT'd and not publicly reachable → services reachable from the Windows host via localhost (WSL port forwarding) and within WSL; UFW still applies for defense-in-depth.
-4. Project workspace created on the Windows side (`<repo-path>`), accessible from WSL via `/mnt/c/...` (verified).
+4. Project workspace created on the Windows side (`C:\Users\admin\Desktop\Projet Cloud\centralized-user-management`), accessible from WSL via `/mnt/c/...` (verified).
 
 ### Files created
 - Directory structure per master prompt (ansible/, configs/, ldap/ldif/, scripts/, tests/, docs/).
@@ -668,9 +668,9 @@ No LDAP ACL or config changes were needed. `/health` is public (anonymous bind +
 - Jenkins LTS (`jenkins/jenkins:lts-jdk17`) runs in a container on the default bridge with `-p 8080:8080` published to Windows. Host networking was initially used, but the Windows browser could not reach `127.0.0.1:8080` even though WSL `curl` succeeded; bridge + published port fixed it. Volumes: named `jenkins-home`, host Docker socket, host Docker CLI, project at `/workspace` and at the identical host path (needed because Docker build contexts are resolved by the CLI, not the daemon).
 - Setup wizard disabled; security enabled through the Jenkins Script Console with a local admin user. The admin password is stored in `ansible/group_vars/all/vault.yml` under `vault_jenkins_admin_password` ( Ansible Vault key `default`).
 - Pipeline plugins installed: `workflow-aggregator` and `git` plus dependencies.
-- Job `ldap-manager-ci` runs a sandboxed scripted pipeline that loads `ci/pipeline.groovy` from the mounted project.
+- Job `ldap-manager-ci` runs a sandboxed scripted pipeline stored inline in the Jenkins job configuration.
 
-### Pipeline stages (`ci/pipeline.groovy`)
+### Pipeline stages (inline Jenkins script)
 1. Prepare — confirm source tree.
 2. Static checks — `python -m py_compile` for `app.py`, `ldap_client.py`, `audit.py` inside `python:3.12-slim`.
 3. Build image — `docker build --network=host -t ldap-manager:ci-$BUILD_NUMBER`.
@@ -692,7 +692,7 @@ No LDAP ACL or config changes were needed. `/health` is public (anonymous bind +
 ## Phase 15 — Docker Hub publishing
 
 ### Implementation
-- Added an opt-in `Docker Hub publish` stage to `ci/pipeline.groovy`.
+- Added an opt-in `Docker Hub publish` stage to the inline Jenkins pipeline.
 - When the job parameter `PUSH_TO_DOCKERHUB` is `true`, the stage uses `withCredentials` with ID `dockerhub-credentials`, logs in with `--password-stdin`, tags and pushes `<username>/ldap-manager:<BUILD_NUMBER>` and `:latest`, then logs out.
 - When the parameter is `false` (default), the stage logs `Docker Hub push skipped` and the build succeeds.
 - Added the `PUSH_TO_DOCKERHUB` boolean parameter to the Jenkins job via the Script Console.
@@ -743,4 +743,3 @@ No LDAP ACL or config changes were needed. `/health` is public (anonymous bind +
 - `tests/final_verification.sh --fast`: **7/7 suites PASSED**.
 - `tests/final_verification.sh` (FULL): **8/8 suites PASSED** — smoke 17/17, deployment 15/15, E2E 15/15, app 76/76, Docker 13/13, Jenkins 12/12, Docker Hub 12/12, minikube 23/23.
 - Manual verification PASSED (user confirmed "17: done"). Overall Phase 17 status: VERIFIED. All 17 phases are now VERIFIED.
-
